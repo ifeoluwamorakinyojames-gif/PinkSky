@@ -90,7 +90,7 @@ export async function onRequest(context: Context): Promise<Response> {
       const client = createClient({projectId: context.env.SANITY_STUDIO_PROJECT_ID, dataset: context.env.SANITY_STUDIO_DATASET || 'production', apiVersion: '2025-02-19', useCdn: false})
       const items = await client.fetch<{title?: string; slug?: string}[]>(`*[_type == "article" && published == true && defined(slug.current)] | order(coalesce(publishedAt,_createdAt) desc){title,"slug":slug.current}`)
       initialContent = '<main><h1>Beauty &amp; Wellness Blog</h1><ul>' + articleLinks(items) + '</ul></main>'
-    } catch (error) { console.error('Blog listing lookup failed', error) }
+    } catch (error) { console.error('Blog listing lookup failed', error); return new Response('Blog temporarily unavailable', {status:503, headers:{'retry-after':'300','cache-control':'no-store'}}) }
   } else if (match) {
     const kind = match[1]
     let slug: string
@@ -105,7 +105,7 @@ export async function onRequest(context: Context): Promise<Response> {
     const dataset = context.env.SANITY_STUDIO_DATASET || 'production'
 
     if (!projectId || !/^[a-z0-9-]+$/i.test(projectId)) {
-      return response
+      return new Response('Content temporarily unavailable', {status:503, headers:{'retry-after':'300','cache-control':'no-store'}})
     }
 
     try {
@@ -172,7 +172,7 @@ export async function onRequest(context: Context): Promise<Response> {
           (item.authorName ? '<p>By ' + escapeHtml(item.authorName) + '</p>' : '') +
           (item.summary ? '<p>' + escapeHtml(item.summary) + '</p>' : '') + body +
           '</article><nav><h2>More beauty guides</h2><ul>' + articleLinks(related) + '</ul><a href="/services">Explore our services</a></nav></main>'
-        structuredData = {'@context':'https://schema.org','@type':'BlogPosting',headline:item.title,description:page.description,url:SITE+pathname,mainEntityOfPage:SITE+pathname,image:item.image,datePublished:item.publishedAt,dateModified:item.updatedAt,author:item.authorName ? {'@type':'Person',name:item.authorName} : {'@type':'Organization',name:SITE_NAME},publisher:{'@type':'Organization',name:SITE_NAME,url:SITE}}
+        structuredData = {'@context':'https://schema.org','@type':'BlogPosting',headline:item.title,description:page.description,url:SITE+pathname,mainEntityOfPage:SITE+pathname,image:item.image,datePublished:item.publishedAt,dateModified:item.updatedAt,author:item.authorName ? {'@type':/team|editorial|pinksky/i.test(item.authorName) ? 'Organization' : 'Person',name:item.authorName} : {'@type':'Organization',name:SITE_NAME},publisher:{'@type':'Organization',name:SITE_NAME,url:SITE}}
       } else if (kind === 'product') {
         const item = await client.fetch<{
           name?: string
@@ -235,13 +235,19 @@ export async function onRequest(context: Context): Promise<Response> {
 
     tags.push(meta('og:image', imageUrl))
     tags.push(meta('og:image:secure_url', imageUrl))
-    tags.push(meta('og:image:width', '1200'))
     if (page.imageAlt) tags.push(meta('og:image:alt', page.imageAlt))
     tags.push(meta('twitter:image', imageUrl, true))
     if (page.imageAlt) tags.push(meta('twitter:image:alt', page.imageAlt, true))
   }
 
   if (structuredData) tags.push('<script type="application/ld+json" id="pinksky-server-article-schema">' + JSON.stringify(structuredData).replace(/</g, '\\u003c') + '</script>')
+  const navigation = '<nav aria-label="Explore Pinksky"><a href="/">Home</a> · <a href="/services">Services</a> · <a href="/shop">Shop</a> · <a href="/blog">Blog</a> · <a href="/locations">Locations</a> · <a href="/programs">Programs</a> · <a href="/reviews">Reviews</a></nav>'
+  if (!initialContent && isDirectory) initialContent = '<main><h1>' + escapeHtml(title) + '</h1><p>' + escapeHtml(description) + '</p></main>'
+  if (initialContent) initialContent = navigation + initialContent
+  if (pageType === 'article') {
+    const breadcrumb = {'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'Home',item:SITE+'/'},{'@type':'ListItem',position:2,name:'Blog',item:SITE+'/blog'},{'@type':'ListItem',position:3,name:structuredData?.headline || title,item:canonical}]}
+    tags.push('<script type="application/ld+json">' + JSON.stringify(breadcrumb).replace(/</g, '\\u003c') + '</script>')
+  }
   if (initialContent) html = html.replace('<div id="root"></div>', () => '<div id="root">' + initialContent + '</div>')
 
   // Replace default template metadata to prevent duplicate tags.
