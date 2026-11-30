@@ -478,6 +478,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
       : undefined
 
   useEffect(() => {
+  if (route.type === 'article' && document.getElementById('pinksky-server-article-schema')) return
   const siteName = 'Pinksky Beauty & Wellness'
   const siteUrl = 'https://pinkskybeauty.com'
 
@@ -487,7 +488,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
     : product
       ? `${product.name} | Pinksky Beauty Shop`
       : article
-        ? `${article.seoTitle || article.title} | Pinksky`
+        ? (article.seoTitle || `${article.title} | Pinksky`)
         : route.type === 'reviews'
           ? 'Customer Reviews & Star Ratings | Pinksky Beauty Warri & Effurun'
           : settings.seoTitle ||
@@ -534,10 +535,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
   )
 
   const canonicalUrl =
-    siteUrl +
-    (window.location.pathname === '/'
-      ? ''
-      : window.location.pathname.replace(/\/$/, ''))
+    siteUrl + (window.location.pathname.replace(/\/+$/, '') || '/')
 
   let canonical = document.querySelector(
     'link[rel="canonical"]',
@@ -627,7 +625,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
       '@type': 'BlogPosting',
       headline: article.title,
       description,
-      ...(article.authorName ? {author: {'@type':'Person',name:article.authorName}} : {}),
+      ...(article.authorName ? {author: {'@type':/team|editorial|pinksky/i.test(article.authorName) ? 'Organization' : 'Person',name:article.authorName}} : {}),
       ...(article.publishedAt ? {datePublished:article.publishedAt} : {}),
       mainEntityOfPage: canonicalUrl,
       url: canonicalUrl,
