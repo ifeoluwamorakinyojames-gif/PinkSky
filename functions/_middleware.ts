@@ -70,6 +70,11 @@ export async function onRequest(context: Context): Promise<Response> {
     page = {title: 'Pinksky Beauty & Wellness | Warri & Effurun', description: DEFAULT_DESCRIPTION, image: SITE + '/resources/pinksky-home-banner.jpg', imageAlt: 'Pinksky Beauty & Wellness in Warri and Effurun'}
   } else if (pathname === '/shop') {
     page = {title: 'Beauty Products in Warri & Effurun | Pinksky Beauty Shop', description: 'Shop skincare, beauty and wellness products at Pinksky Beauty & Wellness in Warri and Effurun.', image: SITE + '/resources/pinksky-home-banner.jpg', imageAlt: 'Pinksky Beauty & Wellness beauty shop'}
+    try {
+      const client = createClient({projectId:context.env.SANITY_STUDIO_PROJECT_ID,dataset:context.env.SANITY_STUDIO_DATASET || 'production',apiVersion:'2025-02-19',useCdn:false})
+      const products = await client.fetch<{name?: string;slug?: string}[]>(`*[_type == "product" && published == true && defined(slug.current)] | order(name asc){name,"slug":slug.current}`)
+      initialContent = '<main><h1>Beauty products in Warri &amp; Effurun</h1><ul>' + products.filter(p => p.slug && /^[a-z0-9][a-z0-9-]*$/i.test(p.slug)).map(p => '<li><a href="/product/' + escapeHtml(p.slug!) + '">' + escapeHtml(p.name || p.slug!) + '</a></li>').join('') + '</ul></main>'
+    } catch (error) { console.error('Shop lookup failed',error); return new Response('Shop temporarily unavailable',{status:503,headers:{'retry-after':'300','cache-control':'no-store'}}) }
   } else if (pathname === '/locations') {
     page = {title: 'Our Locations in Warri & Effurun | Pinksky', description: 'Find Pinksky Beauty & Wellness branches and book beauty services in Warri and Effurun.'}
   } else if (pathname === '/programs') {
@@ -175,32 +180,40 @@ export async function onRequest(context: Context): Promise<Response> {
         structuredData = {'@context':'https://schema.org','@type':'BlogPosting',headline:item.title,description:page.description,url:SITE+pathname,mainEntityOfPage:SITE+pathname,image:item.image,datePublished:item.publishedAt,dateModified:item.updatedAt,author:item.authorName ? {'@type':/team|editorial|pinksky/i.test(item.authorName) ? 'Organization' : 'Person',name:item.authorName} : {'@type':'Organization',name:SITE_NAME},publisher:{'@type':'Organization',name:SITE_NAME,url:SITE}}
       } else if (kind === 'product') {
         const item = await client.fetch<{
-          name?: string
-          seoTitle?: string
-          metaDescription?: string
-          shortDescription?: string
-          image?: string
-          imageAlt?: string
+          name?: string; seoTitle?: string; metaDescription?: string; shortDescription?: string;
+          description?: string; brand?: string; category?: string; size?: string; sku?: string;
+          regularPrice?: number; salePrice?: number; stockQuantity?: number;
+          image?: string; imageAlt?: string; images?: string[];
         } | null>(
           `*[_type == "product" && published == true && slug.current == $slug][0]{
-            name, seoTitle, metaDescription, shortDescription,
-            "image": images[0].asset->url, "imageAlt": images[0].alt
-          }`,
-          {slug},
+            name, seoTitle, metaDescription, shortDescription, description, brand, category, size, sku,
+            regularPrice, salePrice, stockQuantity,
+            "image": images[0].asset->url, "imageAlt": images[0].alt, "images": images[].asset->url
+          }`, {slug},
         )
-
-        if (item) {
-          page = {
-            title: item.seoTitle || `${item.name} | Pinksky Beauty Shop`,
-            description: item.metaDescription || item.shortDescription || DEFAULT_DESCRIPTION,
-            image: item.image,
-            imageAlt: item.imageAlt,
-          }
+        if (!item) return new Response('Product not found', {status:404, headers:{'content-type':'text/plain; charset=utf-8','x-robots-tag':'noindex'}})
+        pageType = 'product'
+        const name = item.name || 'Beauty product'
+        page = {
+          title: item.seoTitle || name + ' | Pinksky Beauty Shop, Warri & Effurun',
+          description: item.metaDescription || item.shortDescription || (item.description || '').slice(0,155) || 'Enquire about ' + name + ' at Pinksky Beauty & Wellness in Warri and Effurun.',
+          image: item.image, imageAlt: item.imageAlt,
         }
+        const price = [item.salePrice,item.regularPrice].find(v => typeof v === 'number' && Number.isFinite(v) && v > 0)
+        const images = (item.images || []).filter(v => typeof v === 'string' && v.startsWith('https://cdn.sanity.io/'))
+        const related = await client.fetch<{name?: string; slug?: string}[]>(`*[_type == "product" && published == true && defined(slug.current) && slug.current != $slug][0...8]{name,"slug":slug.current}`,{slug}).catch(() => [])
+        initialContent = '<main><a href="/shop">Beauty shop</a><article><h1>' + escapeHtml(name) + '</h1>' +
+          (images[0] ? '<img src="' + escapeHtml(images[0]) + '" alt="' + escapeHtml(item.imageAlt || name) + '" style="max-width:100%;height:auto">' : '') +
+          [item.brand,item.size,item.shortDescription,item.description].filter(v => typeof v === 'string' && v.trim()).map(v => '<p>' + escapeHtml(v!) + '</p>').join('') +
+          '<p>' + (price !== undefined ? escapeHtml(new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN'}).format(price)) : 'Contact for price') + '</p></article><nav><h2>Explore more products</h2><ul>' +
+          related.filter(p => p.slug && /^[a-z0-9][a-z0-9-]*$/i.test(p.slug)).map(p => '<li><a href="/product/' + escapeHtml(p.slug!) + '">' + escapeHtml(p.name || p.slug!) + '</a></li>').join('') + '</ul><a href="/locations">Visit our locations</a></nav></main>'
+        structuredData = {'@context':'https://schema.org','@type':'Product',name,description:page.description,url:SITE+pathname,
+          ...(images.length ? {image:images} : {}),...(item.brand ? {brand:{'@type':'Brand',name:item.brand}} : {}),...(item.sku ? {sku:item.sku} : {}),
+          ...(price !== undefined ? {offers:{'@type':'Offer',price,priceCurrency:'NGN',url:SITE+pathname,...(typeof item.stockQuantity === 'number' ? {availability:item.stockQuantity > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'} : {})}} : {})}
       }
     } catch (error) {
       console.error('Pinksky page metadata lookup failed', error)
-      if (match?.[1] === 'article') return new Response('Article temporarily unavailable', {status:503, headers:{'retry-after':'300'}})
+      if (match?.[1] === 'article' || match?.[1] === 'product') return new Response('Content temporarily unavailable', {status:503, headers:{'retry-after':'300'}})
       return response
     }
   }
@@ -240,12 +253,12 @@ export async function onRequest(context: Context): Promise<Response> {
     if (page.imageAlt) tags.push(meta('twitter:image:alt', page.imageAlt, true))
   }
 
-  if (structuredData) tags.push('<script type="application/ld+json" id="pinksky-server-article-schema">' + JSON.stringify(structuredData).replace(/</g, '\\u003c') + '</script>')
+  if (structuredData) tags.push('<script type="application/ld+json" id="pinksky-server-' + pageType + '-schema">' + JSON.stringify(structuredData).replace(/</g, '\\u003c') + '</script>')
   const navigation = '<nav aria-label="Explore Pinksky"><a href="/">Home</a> · <a href="/services">Services</a> · <a href="/shop">Shop</a> · <a href="/blog">Blog</a> · <a href="/locations">Locations</a> · <a href="/programs">Programs</a> · <a href="/reviews">Reviews</a></nav>'
   if (!initialContent && isDirectory) initialContent = '<main><h1>' + escapeHtml(title) + '</h1><p>' + escapeHtml(description) + '</p></main>'
   if (initialContent) initialContent = navigation + initialContent
-  if (pageType === 'article') {
-    const breadcrumb = {'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'Home',item:SITE+'/'},{'@type':'ListItem',position:2,name:'Blog',item:SITE+'/blog'},{'@type':'ListItem',position:3,name:structuredData?.headline || title,item:canonical}]}
+  if (pageType === 'article' || pageType === 'product') {
+    const breadcrumb = {'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'Home',item:SITE+'/'},{'@type':'ListItem',position:2,name:pageType === 'product' ? 'Shop' : 'Blog',item:SITE+(pageType === 'product' ? '/shop' : '/blog')},{'@type':'ListItem',position:3,name:structuredData?.headline || structuredData?.name || title,item:canonical}]}
     tags.push('<script type="application/ld+json">' + JSON.stringify(breadcrumb).replace(/</g, '\\u003c') + '</script>')
   }
   if (initialContent) html = html.replace('<div id="root"></div>', () => '<div id="root">' + initialContent + '</div>')
