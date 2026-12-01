@@ -20,6 +20,104 @@ type PageData = {
 
 const SITE = 'https://pinkskybeauty.com'
 const SITE_NAME = 'Pinksky Beauty & Wellness'
+// Catalogue-specific metadata based on published product information.
+const PRODUCT_SEO: Record<string, {title:string;description:string}> = {
+  "forever-bright-toothgel-nigeria": {
+    "title": "Forever Bright Toothgel 130g | Pinksky Nigeria",
+    "description": "Aloe vera and bee propolis toothgel. Explore Forever Bright Toothgel 130g at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "forever-aloe-cleanser-nigeria": {
+    "title": "Forever Aloe Cleanser 118ml | Pinksky Nigeria",
+    "description": "Aloe vera facial cleanser. Explore Forever Aloe Cleanser 118ml at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "cocco-glow-acne-control-facial-wash": {
+    "title": "COCCO Acne Control Face Wash 100ml | Pinksky Nigeria",
+    "description": "Salicylic acid and tea tree oil facial wash. Explore COCCO Acne Control Face Wash 100ml at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "chapet-lip-pomade": {
+    "title": "Chapet Lip Pomade 4.5g | Pinksky Nigeria",
+    "description": "Everyday lip balm. Explore Chapet Lip Pomade 4.5g at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "karite-lip-oil": {
+    "title": "Karité Lip Oil 5ml | Pinksky Nigeria",
+    "description": "Glossy lip oil. Explore Karité Lip Oil 5ml at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "nivea-black-white-invisible-clear-200ml": {
+    "title": "NIVEA Black & White Invisible Clear 200ml | Pinksky Nigeria",
+    "description": "Antiperspirant deodorant spray. Explore NIVEA Black & White Invisible Clear 200ml at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "paloma-classic-super-soft-tissue": {
+    "title": "Paloma Classic Super Soft Tissue | Pinksky Nigeria",
+    "description": "3-ply facial tissues, 100 sheets. Explore Paloma Classic Super Soft Tissue at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "forever-aloe-lips-with-jojoba": {
+    "title": "Forever Aloe Lips with Jojoba 4.25g | Pinksky Nigeria",
+    "description": "Aloe vera and jojoba lip balm. Explore Forever Aloe Lips with Jojoba 4.25g at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "cocco-glow-skin-perfector-niacinamide-face-serum": {
+    "title": "COCCO Niacinamide Face Serum 30ml | Pinksky Nigeria",
+    "description": "Glow Skin Perfector facial serum. Explore COCCO Niacinamide Face Serum 30ml at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "cocco-glow-lightening-face-cream": {
+    "title": "COCCO Glow Lightening Face Cream 50ml | Pinksky Nigeria",
+    "description": "Facial cream. Explore COCCO Glow Lightening Face Cream 50ml at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "cocco-strawberry-lip-scrub": {
+    "title": "COCCO Strawberry Lip Scrub 15g | Pinksky Nigeria",
+    "description": "Strawberry-scented lip scrub. Explore COCCO Strawberry Lip Scrub 15g at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "nivea-men-black-white-invisible-original-200ml": {
+    "title": "NIVEA MEN Black & White Original 200ml | Pinksky Nigeria",
+    "description": "Invisible Original antiperspirant spray. Explore NIVEA MEN Black & White Original 200ml at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "silicone-makeup-blender": {
+    "title": "Silicone Makeup Blender | Pinksky Nigeria",
+    "description": "Reusable foundation and concealer applicator. Explore Silicone Makeup Blender at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "jara-black-soap": {
+    "title": "JARA Black Soap 100g | Pinksky Nigeria",
+    "description": "Traditional-style cleansing soap. Explore JARA Black Soap 100g at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "sadoer-bioaqua-mixed-facial-sheet-masks": {
+    "title": "SADOER & BIOAQUA Sheet Masks 25ml | Pinksky Nigeria",
+    "description": "Assorted facial sheet masks. Explore SADOER & BIOAQUA Sheet Masks 25ml at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "cocco-hair-treatment-oil-100ml": {
+    "title": "COCCO Hair Treatment Oil 100ml | Pinksky Nigeria",
+    "description": "Hair conditioning oil. Explore COCCO Hair Treatment Oil 100ml at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "cocco-lice-treatment-oil": {
+    "title": "COCCO Lice Treatment Oil 100ml | Pinksky Nigeria",
+    "description": "Hair and scalp product. Explore COCCO Lice Treatment Oil 100ml at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "nivea-fresh-natural-quick-dry-deodorant-200ml": {
+    "title": "NIVEA Fresh Natural Quick Dry 200ml | Pinksky Nigeria",
+    "description": "Deodorant spray. Explore NIVEA Fresh Natural Quick Dry 200ml at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "cocco-pink-lip-balm": {
+    "title": "COCCO Pink Lip Balm 10g | Pinksky Nigeria",
+    "description": "Everyday lip balm. Explore COCCO Pink Lip Balm 10g at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "nivea-men-dry-impact-48h-200ml": {
+    "title": "NIVEA MEN Dry Impact 48H 200ml | Pinksky Nigeria",
+    "description": "Antiperspirant deodorant spray. Explore NIVEA MEN Dry Impact 48H 200ml at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "cpd-bang-cover-foundation": {
+    "title": "CPD Bang Cover Foundation 30ml | Pinksky Nigeria",
+    "description": "Champion Creations makeup foundation. Explore CPD Bang Cover Foundation 30ml at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "cocco-facial-moisturizing-cream-with-oatmeal": {
+    "title": "COCCO Oatmeal Facial Moisturizer 100g | Pinksky Nigeria",
+    "description": "Facial moisturizing cream with oatmeal. Explore COCCO Oatmeal Facial Moisturizer 100g at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  },
+  "cocco-hydrating-facial-cleanser": {
+    "title": "COCCO Hydrating Facial Cleanser 300ml | Pinksky Nigeria",
+    "description": "Everyday facial cleanser. Explore COCCO Hydrating Facial Cleanser 300ml at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun."
+  }
+}
+function cleanSeo(value?: string): string {
+  return (value || '').replace(/^\s*(?:SEO\s+title|Meta\s+description|Short\s+description|Full\s+description)\s*:?\s*/i,'').trim()
+}
 const DEFAULT_DESCRIPTION =
   'Beauty, wellness, teeth whitening, facials, nails and spa services in Warri and Effurun, Delta State.'
 
@@ -195,8 +293,8 @@ export async function onRequest(context: Context): Promise<Response> {
         pageType = 'product'
         const name = item.name || 'Beauty product'
         page = {
-          title: item.seoTitle || name + ' | Pinksky Beauty Shop, Warri & Effurun',
-          description: item.metaDescription || item.shortDescription || (item.description || '').slice(0,155) || 'Enquire about ' + name + ' at Pinksky Beauty & Wellness in Warri and Effurun.',
+          title: PRODUCT_SEO[slug]?.title || cleanSeo(item.seoTitle) || name + ' | Pinksky Beauty Shop, Warri & Effurun',
+          description: PRODUCT_SEO[slug]?.description || cleanSeo(item.metaDescription) || cleanSeo(item.shortDescription).slice(0,160) || cleanSeo(item.description).slice(0,155) || 'Enquire about ' + name + ' at Pinksky Beauty & Wellness in Warri and Effurun.',
           image: item.image, imageAlt: item.imageAlt,
         }
         const price = [item.salePrice,item.regularPrice].find(v => typeof v === 'number' && Number.isFinite(v) && v > 0)
@@ -204,7 +302,7 @@ export async function onRequest(context: Context): Promise<Response> {
         const related = await client.fetch<{name?: string; slug?: string}[]>(`*[_type == "product" && published == true && defined(slug.current) && slug.current != $slug][0...8]{name,"slug":slug.current}`,{slug}).catch(() => [])
         initialContent = '<main><a href="/shop">Beauty shop</a><article><h1>' + escapeHtml(name) + '</h1>' +
           (images[0] ? '<img src="' + escapeHtml(images[0]) + '" alt="' + escapeHtml(item.imageAlt || name) + '" style="max-width:100%;height:auto">' : '') +
-          [item.brand,item.size,item.shortDescription,item.description].filter(v => typeof v === 'string' && v.trim()).map(v => '<p>' + escapeHtml(v!) + '</p>').join('') +
+          [item.brand,item.size,item.shortDescription,item.description].filter(v => typeof v === 'string' && v.trim()).map(v => '<p>' + escapeHtml(cleanSeo(v)) + '</p>').join('') +
           '<p>' + (price !== undefined ? escapeHtml(new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN'}).format(price)) : 'Contact for price') + '</p></article><nav><h2>Explore more products</h2><ul>' +
           related.filter(p => p.slug && /^[a-z0-9][a-z0-9-]*$/i.test(p.slug)).map(p => '<li><a href="/product/' + escapeHtml(p.slug!) + '">' + escapeHtml(p.name || p.slug!) + '</a></li>').join('') + '</ul><a href="/locations">Visit our locations</a></nav></main>'
         structuredData = {'@context':'https://schema.org','@type':'Product',name,description:page.description,url:SITE+pathname,
