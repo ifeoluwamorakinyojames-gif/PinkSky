@@ -478,7 +478,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
       : undefined
 
   useEffect(() => {
-  if (route.type === 'article' && document.getElementById('pinksky-server-article-schema')) return
+  if ((route.type === 'article' && document.getElementById('pinksky-server-article-schema')) || (route.type === 'product' && document.getElementById('pinksky-server-product-schema'))) return
   const siteName = 'Pinksky Beauty & Wellness'
   const siteUrl = 'https://pinkskybeauty.com'
 
