@@ -249,7 +249,18 @@ function Editor({
         <Field label='Variants' hint='One per line'><textarea rows={4} value={arrText(form.variants)} onChange={e=>set('variants',lines(e.target.value))}/></Field>
         <Field label='Ingredients / Specifications'><textarea rows={4} value={form.ingredients||''} onChange={e=>set('ingredients',e.target.value)}/></Field>
         <Field label='How to use'><textarea rows={4} value={form.howToUse||''} onChange={e=>set('howToUse',e.target.value)}/></Field>
-        <MultiImageUpload label='Product images' current={form.images||[]} max={8} onUploaded={imgs=>set('images',imgs)}/><Field label='SEO title'><input value={form.seoTitle||''} onChange={e=>set('seoTitle',e.target.value)}/></Field><Field label='Meta description'><textarea rows={3} value={form.metaDescription||''} onChange={e=>set('metaDescription',e.target.value)}/></Field>
+        <MultiImageUpload label='Product images' current={form.images||[]} max={8} onUploaded={imgs=>set('images',imgs)}/><section style={{border:'1px solid #ead9e2',borderRadius:12,padding:16,margin:'16px 0'}}>
+          <h3>Product search visibility</h3>
+          <Field label='SEO title' hint='Use the exact product name, size and brand; aim for 50–65 characters.'><input value={form.seoTitle||''} onChange={e=>set('seoTitle',e.target.value)}/></Field>
+          <Field label='Meta description' hint='Use accurate product details and location; aim for 140–160 characters.'><textarea rows={3} value={form.metaDescription||''} onChange={e=>set('metaDescription',e.target.value)}/></Field>
+          <button type='button' onClick={()=>set('seoTitle',String(form.name||'').trim()+' | Pinksky Nigeria')}>Suggest SEO title</button>{' '}
+          <button type='button' onClick={()=>set('metaDescription',('Explore '+String(form.name||'').trim()+' at Pinksky Beauty & Wellness. Enquire about price and availability in Warri or Effurun.').slice(0,160))}>Suggest description</button>
+          <p>Title: {String(form.seoTitle||'').length} characters · Description: {String(form.metaDescription||'').length} characters</p>
+          <p>{form.name&&form.published&&form.images?.length?'Basic catalogue checks passed.':'Check product name, publication status and images.'} Google indexing is not verified by these checks.</p>
+          <strong>{form.seoTitle||form.name||'Product title'}</strong>
+          <p>{form.metaDescription||'Add a unique product description.'}</p>
+          {(form.images||[]).map((img:any,i:number)=><Field key={i} label={'Image '+(i+1)+' alt text'}><input value={img.alt||''} onChange={e=>set('images',form.images.map((v:any,j:number)=>j===i?{...v,alt:e.target.value}:v))}/></Field>)}
+        </section>
         <div className='admin-form-grid'><Toggle label='Featured product' checked={!!form.featured} onChange={v=>set('featured',v)}/><Toggle label='Published' checked={!!form.published} onChange={v=>set('published',v)}/></div>
         <Field label='Display order'><input type='number' value={form.order??100} onChange={e=>set('order',Number(e.target.value))}/></Field>
       </>}
