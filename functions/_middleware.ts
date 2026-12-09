@@ -1,3 +1,4 @@
+import {isPublicRetailProduct} from '../src/catalogueSafety'
 import {createClient} from '@sanity/client'
 
 interface Env {
@@ -170,8 +171,8 @@ export async function onRequest(context: Context): Promise<Response> {
     page = {title: 'Beauty Products in Warri & Effurun | Pinksky Beauty Shop', description: 'Shop skincare, beauty and wellness products at Pinksky Beauty & Wellness in Warri and Effurun.', image: SITE + '/resources/pinksky-home-banner.jpg', imageAlt: 'Pinksky Beauty & Wellness beauty shop'}
     try {
       const client = createClient({projectId:context.env.SANITY_STUDIO_PROJECT_ID,dataset:context.env.SANITY_STUDIO_DATASET || 'production',apiVersion:'2025-02-19',useCdn:false})
-      const products = await client.fetch<{name?: string;slug?: string}[]>(`*[_type == "product" && published == true && defined(slug.current)] | order(name asc){name,"slug":slug.current}`)
-      initialContent = '<main><h1>Beauty products in Warri &amp; Effurun</h1><ul>' + products.filter(p => p.slug && /^[a-z0-9][a-z0-9-]*$/i.test(p.slug)).map(p => '<li><a href="/product/' + escapeHtml(p.slug!) + '">' + escapeHtml(p.name || p.slug!) + '</a></li>').join('') + '</ul></main>'
+      const products = await client.fetch<{name?: string;slug?: string;brand?:string;category?:string;description?:string;shortDescription?:string}[]>(`*[_type == "product" && published == true && defined(slug.current)] | order(name asc){name,brand,category,description,shortDescription,"slug":slug.current}`)
+      initialContent = '<main><h1>Beauty products in Warri &amp; Effurun</h1><ul>' + products.filter(isPublicRetailProduct).filter(p => p.slug && /^[a-z0-9][a-z0-9-]*$/i.test(p.slug)).map(p => '<li><a href="/product/' + escapeHtml(p.slug!) + '">' + escapeHtml(p.name || p.slug!) + '</a></li>').join('') + '</ul></main>'
     } catch (error) { console.error('Shop lookup failed',error); return new Response('Shop temporarily unavailable',{status:503,headers:{'retry-after':'300','cache-control':'no-store'}}) }
   } else if (pathname === '/locations') {
     page = {title: 'Our Locations in Warri & Effurun | Pinksky', description: 'Find Pinksky Beauty & Wellness branches and book beauty services in Warri and Effurun.'}
@@ -289,7 +290,7 @@ export async function onRequest(context: Context): Promise<Response> {
             "image": images[0].asset->url, "imageAlt": images[0].alt, "images": images[].asset->url
           }`, {slug},
         )
-        if (!item) return new Response('Product not found', {status:404, headers:{'content-type':'text/plain; charset=utf-8','x-robots-tag':'noindex'}})
+        if (!item || !isPublicRetailProduct({...item,slug})) return new Response('Product not found', {status:404, headers:{'content-type':'text/plain; charset=utf-8','x-robots-tag':'noindex'}})
         pageType = 'product'
         const name = item.name || 'Beauty product'
         page = {
@@ -299,12 +300,12 @@ export async function onRequest(context: Context): Promise<Response> {
         }
         const price = [item.salePrice,item.regularPrice].find(v => typeof v === 'number' && Number.isFinite(v) && v > 0)
         const images = (item.images || []).filter(v => typeof v === 'string' && v.startsWith('https://cdn.sanity.io/'))
-        const related = await client.fetch<{name?: string; slug?: string}[]>(`*[_type == "product" && published == true && defined(slug.current) && slug.current != $slug][0...8]{name,"slug":slug.current}`,{slug}).catch(() => [])
+        const related = await client.fetch<{name?: string; slug?: string;brand?:string;category?:string;description?:string;shortDescription?:string}[]>(`*[_type == "product" && published == true && defined(slug.current) && slug.current != $slug][0...30]{name,brand,category,description,shortDescription,"slug":slug.current}`,{slug}).catch(() => [])
         initialContent = '<main><a href="/shop">Beauty shop</a><article><h1>' + escapeHtml(name) + '</h1>' +
           (images[0] ? '<img src="' + escapeHtml(images[0]) + '" alt="' + escapeHtml(item.imageAlt || name) + '" style="max-width:100%;height:auto">' : '') +
           [item.brand,item.size,item.shortDescription,item.description].filter(v => typeof v === 'string' && v.trim()).map(v => '<p>' + escapeHtml(cleanSeo(v)) + '</p>').join('') +
           '<p>' + (price !== undefined ? escapeHtml(new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN'}).format(price)) : 'Contact for price') + '</p></article><nav><h2>Explore more products</h2><ul>' +
-          related.filter(p => p.slug && /^[a-z0-9][a-z0-9-]*$/i.test(p.slug)).map(p => '<li><a href="/product/' + escapeHtml(p.slug!) + '">' + escapeHtml(p.name || p.slug!) + '</a></li>').join('') + '</ul><a href="/locations">Visit our locations</a></nav></main>'
+          related.filter(isPublicRetailProduct).slice(0,8).filter(p => p.slug && /^[a-z0-9][a-z0-9-]*$/i.test(p.slug)).map(p => '<li><a href="/product/' + escapeHtml(p.slug!) + '">' + escapeHtml(p.name || p.slug!) + '</a></li>').join('') + '</ul><a href="/locations">Visit our locations</a></nav></main>'
         structuredData = {'@context':'https://schema.org','@type':'Product',name,description:page.description,url:SITE+pathname,
           ...(images.length ? {image:images} : {}),...(item.brand ? {brand:{'@type':'Brand',name:item.brand}} : {}),...(item.sku ? {sku:item.sku} : {}),
           ...(price !== undefined ? {offers:{'@type':'Offer',price,priceCurrency:'NGN',url:SITE+pathname,...(typeof item.stockQuantity === 'number' ? {availability:item.stockQuantity > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'} : {})}} : {})}
