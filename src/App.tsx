@@ -1,3 +1,4 @@
+import {isPublicRetailProduct} from './catalogueSafety'
 import {lazy, Suspense, useEffect, useMemo, useState} from 'react'
 const ArticleBody = lazy(() => import('./ArticleBody'))
 const AdminDashboard = lazy(() => import('./AdminDashboard'))
@@ -394,7 +395,7 @@ export default function App() {
 
       setBanners(mappedBanners)
       setArticles(data.articles || [])
-      setProducts(data.products || [])
+      setProducts((data.products || []).filter(isPublicRetailProduct))
       setLocations(nextLocations)
       setSettings(data.settings || {})
       setPrograms(data.programs || [])
