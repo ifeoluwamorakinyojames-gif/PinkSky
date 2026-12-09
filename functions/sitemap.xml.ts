@@ -1,3 +1,4 @@
+import {isPublicRetailProduct} from '../src/catalogueSafety'
 import {createClient} from '@sanity/client'
 
 type Env = {
@@ -6,7 +7,7 @@ type Env = {
 }
 
 type Context = {env: Env; request: Request}
-type Page = {slug?: string; updatedAt?: string}
+type Page = {slug?: string; updatedAt?: string; name?:string; brand?:string; category?:string; description?:string; shortDescription?:string}
 
 const origin = 'https://pinkskybeauty.com'
 const fixedPaths = ['/', '/services', '/shop', '/blog', '/locations', '/programs', '/reviews']
@@ -48,14 +49,14 @@ export const onRequestGet = async ({env}: Context): Promise<Response> => {
         "slug": slug.current, "updatedAt": _updatedAt
       }`),
       client.fetch<Page[]>(`*[_type == "product" && published == true && defined(slug.current)]{
-        "slug": slug.current, "updatedAt": _updatedAt
+        name, brand, category, description, shortDescription, "slug": slug.current, "updatedAt": _updatedAt
       }`),
     ])
 
     const pages = new Map<string, string | undefined>()
     fixedPaths.forEach(path => pages.set(path, undefined))
     for (const [prefix, records] of [
-      ['/service/', services], ['/article/', articles], ['/product/', products],
+      ['/service/', services], ['/article/', articles], ['/product/', products.filter(isPublicRetailProduct)],
     ] as const) {
       for (const record of records) {
         if (!validSlug(record.slug)) continue
