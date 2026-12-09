@@ -165,6 +165,29 @@ export async function onRequest(context: Context): Promise<Response> {
   let structuredData: Record<string, unknown> | undefined
   const articleLinks = (items: {title?: string; slug?: string}[]) => items.filter(item => item.slug && /^[a-z0-9][a-z0-9-]*$/i.test(item.slug)).map(item => `<li><a href="/article/${escapeHtml(item.slug!)}">${escapeHtml(item.title || item.slug!)}</a></li>`).join('')
 
+  // CMS-backed HTML for public directory pages, visible to every visitor without JS.
+  if (['/', '/services', '/locations', '/reviews', '/programs', '/blog'].includes(pathname)) {
+    try {
+      const client = createClient({projectId:context.env.SANITY_STUDIO_PROJECT_ID,dataset:context.env.SANITY_STUDIO_DATASET || 'production',apiVersion:'2025-02-19',useCdn:false})
+      const data = await client.fetch<any>(`{
+        "services": *[_type == "service" && published == true && defined(slug.current)] | order(order asc){name,"slug":slug.current,short,description,items,"image":heroImage.asset->url,"alt":heroImage.alt},
+        "articles": *[_type == "article" && published == true && defined(slug.current)] | order(coalesce(publishedAt,_createdAt) desc){title,"slug":slug.current,summary,publishedAt,"image":featuredImage.asset->url,"alt":featuredImage.alt},
+        "reviews": *[_type == "review" && published == true]{customerName,text,rating,source},
+        "programs": *[_type == "offerProgram" && published == true]{title,description,priceText,"image":image.asset->url}
+      }`)
+      const e = (v:unknown) => escapeHtml(typeof v === 'string' ? v : '')
+      const picture = (v:any) => typeof v.image === 'string' && v.image.startsWith('https://cdn.sanity.io/') ? '<img loading="lazy" style="max-width:100%;height:auto" src="'+e(v.image)+'" alt="'+e(v.alt || v.name || v.title)+'">' : ''
+      const unique = (items:any[]) => Array.from(new Map(items.filter(v=>typeof v.slug==='string' && /^[a-z0-9][a-z0-9-]*$/i.test(v.slug)).map(v=>[v.slug,v])).values())
+      const services = unique(data.services || []).map(v=>'<article><h2><a href="/service/'+e(v.slug)+'">'+e(v.name)+'</a></h2>'+picture(v)+'<p>'+e(v.short)+'</p><p>'+e(v.description)+'</p><p>Starting price: TODO — owner to confirm.</p></article>').join('')
+      const articles = unique(data.articles || []).map(v=>'<article><h2><a href="/article/'+e(v.slug)+'">'+e(v.title)+'</a></h2>'+picture(v)+'<p>'+e(v.summary)+'</p><p>'+e(v.publishedAt)+'</p></article>').join('')
+      const reviews = (data.reviews || []).filter((v:any)=>v.text && v.customerName).map((v:any)=>'<blockquote><p>'+e(v.text)+'</p><footer>'+e(v.customerName)+(typeof v.rating==='number' && v.rating>=1 && v.rating<=5?' — '+v.rating+'/5':'')+'</footer></blockquote>').join('') || '<p>No published customer reviews yet.</p>'
+      const programs = (data.programs || []).map((v:any)=>'<article><h2>'+e(v.title)+'</h2>'+picture(v)+'<p>'+e(v.description)+'</p><p>'+e(v.priceText || 'TODO — owner to confirm package price')+'</p></article>').join('')
+      const locations = '<section><h2>Visit our branches</h2><article><h3>Warri</h3><p>Magnifique Building, Airport Road, Warri</p><p>Phone/WhatsApp: TODO — owner to confirm</p><p>Hours: TODO — owner to confirm</p></article><article><h3>Effurun</h3><p>Shops 20 and 23, Delta Mall, Effurun</p><p>Phone/WhatsApp: TODO — owner to confirm</p><p>Hours: TODO — owner to confirm</p></article></section>'
+      const titles:Record<string,string> = {'/':'Salon & Spa in Warri and Effurun','/services':'Salon & Spa Services in Warri and Effurun','/locations':'Our Warri and Effurun Locations','/reviews':'Pinksky Customer Reviews','/programs':'Beauty Packages and Memberships','/blog':'Beauty & Wellness Blog'}
+      const sections:Record<string,string> = {'/': '<p>Pinksky Beauty &amp; Wellness offers salon, spa and beauty services in Warri and Effurun.</p>'+services+locations+programs+reviews+articles,'/services':services+locations,'/locations':locations,'/reviews':reviews,'/programs':programs,'/blog':articles}
+      initialContent = '<main><h1>'+e(titles[pathname])+'</h1>'+sections[pathname]+'</main>'
+    } catch(error) { console.error('Public page content lookup failed',error); return new Response('Content temporarily unavailable',{status:503,headers:{'retry-after':'300','cache-control':'no-store'}}) }
+  }
   if (pathname === '/') {
     page = {title: 'Pinksky Beauty & Wellness | Warri & Effurun', description: DEFAULT_DESCRIPTION, image: SITE + '/resources/pinksky-home-banner.jpg', imageAlt: 'Pinksky Beauty & Wellness in Warri and Effurun'}
   } else if (pathname === '/shop') {
@@ -193,7 +216,7 @@ export async function onRequest(context: Context): Promise<Response> {
     try {
       const client = createClient({projectId: context.env.SANITY_STUDIO_PROJECT_ID, dataset: context.env.SANITY_STUDIO_DATASET || 'production', apiVersion: '2025-02-19', useCdn: false})
       const items = await client.fetch<{title?: string; slug?: string}[]>(`*[_type == "article" && published == true && defined(slug.current)] | order(coalesce(publishedAt,_createdAt) desc){title,"slug":slug.current}`)
-      initialContent = '<main><h1>Beauty &amp; Wellness Blog</h1><ul>' + articleLinks(items) + '</ul></main>'
+      if (!initialContent) initialContent = '<main><h1>Beauty &amp; Wellness Blog</h1><ul>' + articleLinks(items) + '</ul></main>'
     } catch (error) { console.error('Blog listing lookup failed', error); return new Response('Blog temporarily unavailable', {status:503, headers:{'retry-after':'300','cache-control':'no-store'}}) }
   } else if (match) {
     const kind = match[1]
@@ -229,14 +252,16 @@ export async function onRequest(context: Context): Promise<Response> {
           description?: string
           image?: string
           imageAlt?: string
+          items?: string[]
         } | null>(
           `*[_type == "service" && published == true && slug.current == $slug][0]{
-            name, seoTitle, metaDescription, short, description,
+            name, seoTitle, metaDescription, short, description, items,
             "image": heroImage.asset->url, "imageAlt": heroImage.alt
           }`,
           {slug},
         )
 
+        if (!item) return new Response('Service not found',{status:404,headers:{'x-robots-tag':'noindex'}})
         if (item) {
           page = {
             title: item.seoTitle || `${item.name} in Warri & Effurun | Pinksky`,
@@ -244,6 +269,15 @@ export async function onRequest(context: Context): Promise<Response> {
             image: item.image,
             imageAlt: item.imageAlt,
           }
+          const name = item.name || 'Beauty service'
+          const priceAnswer = 'TODO — owner to confirm starting price and what it includes.'
+          const question = 'How much is ' + name + ' in Warri?'
+          initialContent = '<main><h1>'+escapeHtml(name)+' in Warri &amp; Effurun</h1>'+
+            (item.image?.startsWith('https://cdn.sanity.io/')?'<img src="'+escapeHtml(item.image)+'" alt="'+escapeHtml(item.imageAlt || name)+'" style="max-width:100%;height:auto">':'')+
+            '<p>'+escapeHtml(item.short || '')+'</p><p>'+escapeHtml(item.description || '')+'</p><ul>'+(item.items || []).map(v=>'<li>'+escapeHtml(v)+'</li>').join('')+'</ul>'+
+            '<h2>Starting price</h2><p>'+priceAnswer+'</p><h2>Frequently asked questions</h2><h3>'+escapeHtml(question)+'</h3><p>'+priceAnswer+'</p><a href="/locations">Choose a branch</a><p><a href="/blog">Read our beauty guides</a></p></main>'
+          structuredData = {'@context':'https://schema.org','@type':'Service',name,description:page.description,url:SITE+pathname,areaServed:['Warri','Effurun'],provider:{'@type':'BeautySalon',name:SITE_NAME,url:SITE}}
+          pageType = 'service'
         }
       } else if (kind === 'article') {
         const item = await client.fetch<{
@@ -356,8 +390,8 @@ export async function onRequest(context: Context): Promise<Response> {
   const navigation = '<nav aria-label="Explore Pinksky"><a href="/">Home</a> · <a href="/services">Services</a> · <a href="/shop">Shop</a> · <a href="/blog">Blog</a> · <a href="/locations">Locations</a> · <a href="/programs">Programs</a> · <a href="/reviews">Reviews</a></nav>'
   if (!initialContent && isDirectory) initialContent = '<main><h1>' + escapeHtml(title) + '</h1><p>' + escapeHtml(description) + '</p></main>'
   if (initialContent) initialContent = navigation + initialContent
-  if (pageType === 'article' || pageType === 'product') {
-    const breadcrumb = {'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'Home',item:SITE+'/'},{'@type':'ListItem',position:2,name:pageType === 'product' ? 'Shop' : 'Blog',item:SITE+(pageType === 'product' ? '/shop' : '/blog')},{'@type':'ListItem',position:3,name:structuredData?.headline || structuredData?.name || title,item:canonical}]}
+  if (pageType === 'article' || pageType === 'product' || pageType === 'service') {
+    const breadcrumb = {'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:[{'@type':'ListItem',position:1,name:'Home',item:SITE+'/'},{'@type':'ListItem',position:2,name:pageType === 'product' ? 'Shop' : pageType === 'service' ? 'Services' : 'Blog',item:SITE+(pageType === 'product' ? '/shop' : pageType === 'service' ? '/services' : '/blog')},{'@type':'ListItem',position:3,name:structuredData?.headline || structuredData?.name || title,item:canonical}]}
     tags.push('<script type="application/ld+json">' + JSON.stringify(breadcrumb).replace(/</g, '\\u003c') + '</script>')
   }
   if (initialContent) html = html.replace('<div id="root"></div>', () => '<div id="root">' + initialContent + '</div>')
