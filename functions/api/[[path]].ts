@@ -1,3 +1,4 @@
+import {isPublicRetailProduct} from '../../src/catalogueSafety'
 import {createClient} from '@sanity/client'
 
 type AdminRole = 'owner' | 'manager' | 'editor' | 'viewer'
@@ -325,7 +326,7 @@ if (results[0].status === 'rejected') {
 const services = getResult<any[]>(0, [])
 const banners = getResult<any[]>(1, [])
 const articles = getResult<any[]>(2, [])
-const products = getResult<any[]>(3, [])
+const products = getResult<any[]>(3, []).filter(isPublicRetailProduct)
 const locations = getResult<any[]>(4, [])
 const settings = getResult<Record<string, unknown>>(5, {})
 const programs = getResult<any[]>(6, [])
