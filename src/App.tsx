@@ -599,7 +599,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
 
   // Organization logo and blog metadata for search engines.
   document.getElementById('pinksky-brand-schema')?.remove()
-  if (settings.logo) {
+  {
     const brandSchema = document.createElement('script')
     brandSchema.id = 'pinksky-brand-schema'
     brandSchema.type = 'application/ld+json'
@@ -609,7 +609,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
       '@id': siteUrl + '/#organization',
       name: siteName,
       url: siteUrl,
-      logo: settings.logo,
+      logo: siteUrl + '/resources/file_00000000ce7c81f49d9b54ba3a2780c8.png',
       ...(settings.instagram ? {sameAs: [settings.instagram]} : {}),
     })
     document.head.appendChild(brandSchema)
@@ -634,7 +634,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
         '@type': 'Organization',
         name: siteName,
         url: siteUrl,
-        ...(settings.logo ? {logo: {'@type': 'ImageObject', url: settings.logo}} : {}),
+        logo: {'@type': 'ImageObject', url: siteUrl + '/resources/file_00000000ce7c81f49d9b54ba3a2780c8.png'},
       },
     })
     document.head.appendChild(articleSchema)
@@ -735,7 +735,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
           <a href='/shop'>Beauty Shop</a>
         </nav>
         <a href='/' className='ft-nav-logo' aria-label='Pinksky Beauty & Wellness home'>
-          <img src={settings.logo || '/resources/pinksky-logo.jpg'} alt='Pinksky Beauty & Wellness' width={140} height={56}/>
+          <img src={'/resources/file_00000000ce7c81f49d9b54ba3a2780c8.png'} alt='Pinksky Beauty & Wellness' width={140} height={56}/>
         </a>
         <nav className='ft-site-nav ft-nav-second' aria-label='Main right navigation'>
           <a href='/blog'>Blog</a>
@@ -777,8 +777,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
     <footer>
       <img
         src={
-          settings.logo ||
-          '/resources/pinksky-logo.jpg'
+          '/resources/file_00000000ce7c81f49d9b54ba3a2780c8.png'
         }
         alt='Pinksky'
       />
