@@ -445,7 +445,7 @@ export default function AdminDashboard({onExit}: {onExit: () => void}) {
 
   if(!session.authenticated)return <div className='admin-auth-shell'>
     <div className='admin-login-brand'>
-      <img src='./resources/pinksky-logo.jpg' alt='Pinksky'/>
+      <img src='/resources/file_00000000ce7c81f49d9b54ba3a2780c8.png' alt='Pinksky'/>
       <span>Pinksky Beauty & Wellness</span><h1>Staff Administration</h1>
       <p>Manage services, products, bookings, banners and website content from one secure workspace.</p>
       <button className='admin-link-button' onClick={onExit}><ArrowLeft size={17}/> Back to website</button>
@@ -465,7 +465,7 @@ export default function AdminDashboard({onExit}: {onExit: () => void}) {
   const meta=sectionMeta[section]
   return <div className='admin-shell'>
     <aside className={`admin-sidebar ${mobileOpen?'open':''}`}>
-      <div className='admin-sidebar-brand'><img src='./resources/pinksky-logo.jpg' alt='Pinksky'/><div><strong>Pinksky</strong><span>Administration</span></div><button className='admin-mobile-close' onClick={()=>setMobileOpen(false)}><X/></button></div>
+      <div className='admin-sidebar-brand'><img src='/resources/file_00000000ce7c81f49d9b54ba3a2780c8.png' alt='Pinksky'/><div><strong>Pinksky</strong><span>Administration</span></div><button className='admin-mobile-close' onClick={()=>setMobileOpen(false)}><X/></button></div>
       <nav className='admin-nav'>{visibleSections.map(key=>{const item=sectionMeta[key],I=item.icon;return <button key={key} className={section===key?'active':''} onClick={()=>{setSection(key);setMobileOpen(false)}}><I size={18}/>{item.label}</button>})}</nav>
       <div className='admin-sidebar-bottom'><button onClick={onExit}><ArrowLeft size={17}/> View website</button><button onClick={logout}><LogOut size={17}/> Sign out</button></div>
     </aside>
