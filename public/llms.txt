@@ -1,11 +1,14 @@
-# Pink Sky Beauty & Wellness
+# Pinksky Beauty & Wellness
 
-Beauty and wellness business serving Warri and Effurun, Delta State, Nigeria.
+Salon, spa and beauty retail in Warri and Effurun, Delta State, Nigeria.
 
-Core services:
-Teeth Whitening, Facials & Skincare, Hair & Wig Studio, Nails, Spa & Massage,
-Barbing & Grooming, Makeup & Brows, Microblading & Brows, Waxing, Beauty Products.
+## Locations
+- Magnifique Building, Airport Road, Warri
+- Shops 20 & 23 Delta Mall, Effurun
 
-Locations:
-- Shop 20/23, Delta Mall, Effurun, Delta State
-- Magnifique House, 67 Airport Road, Warri
+## Official pages
+- Services: https://pinkskybeauty.com/services
+- Beauty shop: https://pinkskybeauty.com/shop
+- Beauty guides: https://pinkskybeauty.com/blog
+- Locations: https://pinkskybeauty.com/locations
+- Sitemap: https://pinkskybeauty.com/sitemap.xml
