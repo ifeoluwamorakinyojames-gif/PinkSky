@@ -1,3 +1,4 @@
+import {productHeading,productPassage,serviceHeading,servicePassage,topicLinks,missing} from './geoContent'
 import {isPublicRetailProduct} from './catalogueSafety'
 import {lazy, Suspense, useEffect, useMemo, useState} from 'react'
 const ArticleBody = lazy(() => import('./ArticleBody'))
@@ -479,7 +480,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
       : undefined
 
   useEffect(() => {
-  if ((route.type === 'article' && document.getElementById('pinksky-server-article-schema')) || (route.type === 'product' && document.getElementById('pinksky-server-product-schema'))) return
+  if (['article','product','service'].includes(route.type) && document.getElementById('pinksky-server-'+route.type+'-schema')) return
   const siteName = 'Pinksky Beauty & Wellness'
   const siteUrl = 'https://pinkskybeauty.com'
 
@@ -865,7 +866,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
               </div>
               <div className='pinksky-service-hero-copy'>
                 {eyebrow&&<span className='eyebrow'>{eyebrow}</span>}
-                <h1>{service.seoHeading || service.name}</h1>
+                <h1>{serviceHeading(service)}</h1><p className='pinksky-service-intro'>{servicePassage(service)}</p>
                 {service.short&&<p className='pinksky-service-intro'>{service.short}</p>}
                 {service.description&&<p className='pinksky-service-description'>{service.description}</p>}
                 {(price||duration)&&<div className='pinksky-service-facts'>
@@ -906,6 +907,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
             </div>
           </section>}
 
+          <section className='pinksky-service-block'><h2>Related beauty products</h2><ul>{topicLinks(service.name,products).map(v=><li key={v.slug}><a href={'/product/'+v.slug}>{v.name}</a></li>)}</ul><a href='/locations'>Our locations</a></section>
           {service.seoFaqText&&<div className='pinksky-service-block pinksky-service-questions'>
             <SeoFaqSection value={service.seoFaqText}/>
           </div>}
@@ -970,7 +972,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
             </div>
             <div className='pinksky-product-summary'>
               <span className='eyebrow'>{product.brand || product.category || 'Pinksky Beauty Shop'}</span>
-              <h1>{product.name}</h1>
+              <h1>{productHeading(product)}</h1><p>{productPassage(product)}</p>
               <h2><PinkskyProductPrice product={product} /></h2>
               {product.shortDescription && <p className='pinksky-product-intro'>{product.shortDescription}</p>}
               <p className='pinksky-product-stock'>{inStock ? `In stock: ${product.stockQuantity}` : 'Contact us to confirm availability'}</p>
@@ -986,6 +988,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
               </a>}
             </div>
           </div>
+          <section className='pinksky-related-guides'><h2>Related treatments and guides</h2><ul>{topicLinks(product.name+' '+(product.category||''),services).map(v=><li key={v.slug}><a href={'/service/'+v.slug}>{v.name}</a></li>)}{topicLinks(product.name+' '+(product.category||''),articles).map(v=><li key={v.slug}><a href={'/article/'+v.slug}>{v.title}</a></li>)}</ul><a href='/locations'>Our locations</a></section>
           <div className='product-info pinksky-product-sections'>
             {product.description && <article><h2>About this product</h2><p>{product.description}</p></article>}
             {!!product.benefits?.length && <article><h2>Benefits</h2><ul className='pinksky-product-benefits'>
@@ -1039,7 +1042,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
           )}
 
           <h1>{article.title}</h1>
-          {article.authorName && <p className='pinksky-byline'>By {article.authorName}</p>}
+          <p className='pinksky-byline'>By {article.authorName || missing} · Published: {article.publishedAt || missing}</p>
 
           {article.summary && (
             <p className='lead'>
@@ -1060,7 +1063,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
             )}
           </div>
 
-          <SeoFaqSection value={article.seoFaqText}/>
+          <SeoFaqSection value={article.seoFaqText}/><section className='pinksky-related-guides'><h2>Related beauty products</h2><ul>{topicLinks(article.title,products).map(v=><li key={v.slug}><a href={'/product/'+v.slug}>{v.name}</a></li>)}</ul><a href='/locations'>Our locations</a></section>
           {servicesForArticle(article,services).length>0&&
             <section className='pinksky-related-guides' aria-label='Related Pinksky services'>
               <h2>Explore the Pinksky treatments mentioned in this guide</h2>
