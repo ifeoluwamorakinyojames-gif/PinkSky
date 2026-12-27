@@ -1,3 +1,5 @@
+import {BRANCHES, FILL, productTitle, productPassage, priceText, servicePassage, serviceFaq, parseFaq} from '../src/geoContent'
+import {articlesForService, servicesForArticle} from '../src/internalLinking'
 import {isPublicRetailProduct} from '../src/catalogueSafety'
 import {createClient} from '@sanity/client'
 
@@ -163,6 +165,10 @@ export async function onRequest(context: Context): Promise<Response> {
   let pageType = 'website'
   let initialContent = ''
   let structuredData: Record<string, unknown> | undefined
+  let faqData: {question:string;answer:string}[] = []
+  let extraSchemas: Record<string,unknown>[] = []
+  const locationSchemas = BRANCHES.map(b=>({'@context':'https://schema.org','@type':'BeautySalon','@id':SITE+'/#'+b.id,name:SITE_NAME,url:SITE+'/locations',address:{'@type':'PostalAddress',streetAddress:b.address,addressLocality:b.city,addressRegion:'Delta State',addressCountry:'NG'}}))
+  const faqHtml = (rows:{question:string;answer:string}[]) => rows.length ? '<section><h2>Frequently asked questions</h2>'+rows.map(q=>'<h3>'+escapeHtml(q.question)+'</h3><p>'+escapeHtml(q.answer)+'</p>').join('')+'</section>' : ''
   const articleLinks = (items: {title?: string; slug?: string}[]) => items.filter(item => item.slug && /^[a-z0-9][a-z0-9-]*$/i.test(item.slug)).map(item => `<li><a href="/article/${escapeHtml(item.slug!)}">${escapeHtml(item.title || item.slug!)}</a></li>`).join('')
 
   // CMS-backed HTML for public directory pages, visible to every visitor without JS.
@@ -178,11 +184,11 @@ export async function onRequest(context: Context): Promise<Response> {
       const e = (v:unknown) => escapeHtml(typeof v === 'string' ? v : '')
       const picture = (v:any) => typeof v.image === 'string' && v.image.startsWith('https://cdn.sanity.io/') ? '<img loading="lazy" style="max-width:100%;height:auto" src="'+e(v.image)+'" alt="'+e(v.alt || v.name || v.title)+'">' : ''
       const unique = (items:any[]) => Array.from(new Map(items.filter(v=>typeof v.slug==='string' && /^[a-z0-9][a-z0-9-]*$/i.test(v.slug)).map(v=>[v.slug,v])).values())
-      const services = unique(data.services || []).map(v=>'<article><h2><a href="/service/'+e(v.slug)+'">'+e(v.name)+'</a></h2>'+picture(v)+'<p>'+e(v.short)+'</p><p>'+e(v.description)+'</p><p>Starting price: TODO — owner to confirm.</p></article>').join('')
+      const services = unique(data.services || []).map(v=>'<article><h2><a href="/service/'+e(v.slug)+'">'+e(v.name)+'</a></h2>'+picture(v)+'<p>'+e(v.short)+'</p><p>'+e(v.description)+'</p><p>Starting price: [FILL IN] — owner to confirm.</p></article>').join('')
       const articles = unique(data.articles || []).map(v=>'<article><h2><a href="/article/'+e(v.slug)+'">'+e(v.title)+'</a></h2>'+picture(v)+'<p>'+e(v.summary)+'</p><p>'+e(v.publishedAt)+'</p></article>').join('')
       const reviews = (data.reviews || []).filter((v:any)=>v.text && v.customerName).map((v:any)=>'<blockquote><p>'+e(v.text)+'</p><footer>'+e(v.customerName)+(typeof v.rating==='number' && v.rating>=1 && v.rating<=5?' — '+v.rating+'/5':'')+'</footer></blockquote>').join('') || '<p>No published customer reviews yet.</p>'
-      const programs = (data.programs || []).map((v:any)=>'<article><h2>'+e(v.title)+'</h2>'+picture(v)+'<p>'+e(v.description)+'</p><p>'+e(v.priceText || 'TODO — owner to confirm package price')+'</p></article>').join('')
-      const locations = '<section><h2>Visit our branches</h2><article><h3>Warri</h3><p>Magnifique Building, Airport Road, Warri</p><p>Phone/WhatsApp: TODO — owner to confirm</p><p>Hours: TODO — owner to confirm</p></article><article><h3>Effurun</h3><p>Shops 20 and 23, Delta Mall, Effurun</p><p>Phone/WhatsApp: TODO — owner to confirm</p><p>Hours: TODO — owner to confirm</p></article></section>'
+      const programs = (data.programs || []).map((v:any)=>'<article><h2>'+e(v.title)+'</h2>'+picture(v)+'<p>'+e(v.description)+'</p><p>'+e(v.priceText || '[FILL IN] — owner to confirm package price')+'</p></article>').join('')
+      const locations = '<section><h2>Visit our branches</h2><article><h3>Warri</h3><p>Magnifique Building, Airport Road, Warri</p><p>Phone/WhatsApp: [FILL IN] — owner to confirm</p><p>Hours: [FILL IN] — owner to confirm</p></article><article><h3>Effurun</h3><p>Shops 20 &amp; 23 Delta Mall, Effurun</p><p>Phone/WhatsApp: [FILL IN] — owner to confirm</p><p>Hours: [FILL IN] — owner to confirm</p></article></section>'
       const titles:Record<string,string> = {'/':'Salon & Spa in Warri and Effurun','/services':'Salon & Spa Services in Warri and Effurun','/locations':'Our Warri and Effurun Locations','/reviews':'Pinksky Customer Reviews','/programs':'Beauty Packages and Memberships','/blog':'Beauty & Wellness Blog'}
       const sections:Record<string,string> = {'/': '<p>Pinksky Beauty &amp; Wellness offers salon, spa and beauty services in Warri and Effurun.</p>'+services+locations+programs+reviews+articles,'/services':services+locations,'/locations':locations,'/reviews':reviews,'/programs':programs,'/blog':articles}
       initialContent = '<main><h1>'+e(titles[pathname])+'</h1>'+sections[pathname]+'</main>'
@@ -252,10 +258,10 @@ export async function onRequest(context: Context): Promise<Response> {
           description?: string
           image?: string
           imageAlt?: string
-          items?: string[]
+          items?: string[]; duration?: string; seoFaqText?:string
         } | null>(
           `*[_type == "service" && published == true && slug.current == $slug][0]{
-            name, seoTitle, metaDescription, short, description, items,
+            name, seoTitle, metaDescription, short, description, items, duration, seoFaqText,
             "image": heroImage.asset->url, "imageAlt": heroImage.alt
           }`,
           {slug},
@@ -270,23 +276,25 @@ export async function onRequest(context: Context): Promise<Response> {
             imageAlt: item.imageAlt,
           }
           const name = item.name || 'Beauty service'
-          const priceAnswer = 'TODO — owner to confirm starting price and what it includes.'
+          const priceAnswer = '[FILL IN] — owner to confirm starting price and what it includes.'
+          faqData = serviceFaq(item)
+          extraSchemas.push(...locationSchemas)
           const question = 'How much is ' + name + ' in Warri?'
           initialContent = '<main><h1>'+escapeHtml(name)+' in Warri &amp; Effurun</h1>'+
             (item.image?.startsWith('https://cdn.sanity.io/')?'<img src="'+escapeHtml(item.image)+'" alt="'+escapeHtml(item.imageAlt || name)+'" style="max-width:100%;height:auto">':'')+
-            '<p>'+escapeHtml(item.short || '')+'</p><p>'+escapeHtml(item.description || '')+'</p><ul>'+(item.items || []).map(v=>'<li>'+escapeHtml(v)+'</li>').join('')+'</ul>'+
-            '<h2>Starting price</h2><p>'+priceAnswer+'</p><h2>Frequently asked questions</h2><h3>'+escapeHtml(question)+'</h3><p>'+priceAnswer+'</p><a href="/locations">Choose a branch</a><p><a href="/blog">Read our beauty guides</a></p></main>'
+            '<p>'+escapeHtml(servicePassage(item))+'</p><p>'+escapeHtml(item.description || '')+'</p><ul>'+(item.items || []).map(v=>'<li>'+escapeHtml(v)+'</li>').join('')+'</ul>'+
+            '<h2>Starting price</h2><p>'+priceAnswer+'</p>'+faqHtml(faqData)+'<a href="/locations">Choose a branch</a><p><a href="/blog">Read our beauty guides</a></p></main>'
           structuredData = {'@context':'https://schema.org','@type':'Service',name,description:page.description,url:SITE+pathname,areaServed:['Warri','Effurun'],provider:{'@type':'BeautySalon',name:SITE_NAME,url:SITE}}
           pageType = 'service'
         }
       } else if (kind === 'article') {
         const item = await client.fetch<{
           title?: string; seoTitle?: string; metaDescription?: string; summary?: string;
-          image?: string; imageAlt?: string; authorName?: string; publishedAt?: string; updatedAt?: string;
+          image?: string; imageAlt?: string; authorName?: string; publishedAt?: string; updatedAt?: string; seoFaqText?:string;
           body?: { _type?: string; style?: string; children?: {text?: string}[]; url?: string; alt?: string }[];
         } | null>(
           `*[_type == "article" && published == true && slug.current == $slug][0]{
-            title, seoTitle, metaDescription, summary, authorName, publishedAt, "updatedAt": _updatedAt,
+            title, seoTitle, metaDescription, summary, authorName, publishedAt, seoFaqText, "updatedAt": _updatedAt,
             "image": featuredImage.asset->url, "imageAlt": featuredImage.alt,
             body[]{..., "url": asset->url}
           }`, {slug})
@@ -298,6 +306,7 @@ export async function onRequest(context: Context): Promise<Response> {
           image: item.image, imageAlt: item.imageAlt,
         }
         const heading = escapeHtml(item.title || 'Beauty article')
+        faqData = parseFaq(item.seoFaqText).slice(0,5)
         const body = (Array.isArray(item.body) ? item.body : []).map(block => {
           if (block._type === 'image' && block.url?.startsWith('https://cdn.sanity.io/')) return '<img src="' + escapeHtml(block.url) + '" alt="' + escapeHtml(block.alt || '') + '" loading="lazy">'
           if (block._type !== 'block') return ''
@@ -307,28 +316,28 @@ export async function onRequest(context: Context): Promise<Response> {
         const related = await client.fetch<{title?: string; slug?: string}[]>(`*[_type == "article" && published == true && defined(slug.current) && slug.current != $slug] | order(coalesce(publishedAt,_createdAt) desc)[0...8]{title,"slug":slug.current}`, {slug}).catch(() => [])
         initialContent = '<main><a href="/blog">Beauty guides</a><article><h1>' + heading + '</h1>' +
           (item.image?.startsWith('https://cdn.sanity.io/') ? '<img src="' + escapeHtml(item.image) + '" alt="' + escapeHtml(item.imageAlt || item.title || '') + '" style="max-width:100%;height:auto">' : '') +
-          (item.authorName ? '<p>By ' + escapeHtml(item.authorName) + '</p>' : '') +
+          '<p>By ' + escapeHtml(item.authorName || FILL) + '</p><p>Published: '+escapeHtml(item.publishedAt || FILL)+' · Updated: '+escapeHtml(item.updatedAt || FILL)+'</p>' +
           (item.summary ? '<p>' + escapeHtml(item.summary) + '</p>' : '') + body +
-          '</article><nav><h2>More beauty guides</h2><ul>' + articleLinks(related) + '</ul><a href="/services">Explore our services</a></nav></main>'
+          faqHtml(faqData) + '</article><nav><h2>More beauty guides</h2><ul>' + articleLinks(related) + '</ul><a href="/services">Explore our services</a></nav></main>'
         structuredData = {'@context':'https://schema.org','@type':'BlogPosting',headline:item.title,description:page.description,url:SITE+pathname,mainEntityOfPage:SITE+pathname,image:item.image,datePublished:item.publishedAt,dateModified:item.updatedAt,author:item.authorName ? {'@type':/team|editorial|pinksky/i.test(item.authorName) ? 'Organization' : 'Person',name:item.authorName} : {'@type':'Organization',name:SITE_NAME},publisher:{'@type':'Organization',name:SITE_NAME,url:SITE}}
       } else if (kind === 'product') {
         const item = await client.fetch<{
           name?: string; seoTitle?: string; metaDescription?: string; shortDescription?: string;
-          description?: string; brand?: string; category?: string; size?: string; sku?: string;
+          description?: string; brand?: string; category?: string; size?: string; sku?: string; ingredients?: string; benefits?:string[]; howToUse?:string;
           regularPrice?: number; salePrice?: number; stockQuantity?: number;
           image?: string; imageAlt?: string; images?: string[];
         } | null>(
           `*[_type == "product" && published == true && slug.current == $slug][0]{
-            name, seoTitle, metaDescription, shortDescription, description, brand, category, size, sku,
+            name, seoTitle, metaDescription, shortDescription, description, brand, category, size, sku, ingredients, benefits, howToUse,
             regularPrice, salePrice, stockQuantity,
             "image": images[0].asset->url, "imageAlt": images[0].alt, "images": images[].asset->url
           }`, {slug},
         )
         if (!item || !isPublicRetailProduct({...item,slug})) return new Response('Product not found', {status:404, headers:{'content-type':'text/plain; charset=utf-8','x-robots-tag':'noindex'}})
         pageType = 'product'
-        const name = item.name || 'Beauty product'
+        const name = productTitle(item) || 'Beauty product'
         page = {
-          title: PRODUCT_SEO[slug]?.title || cleanSeo(item.seoTitle) || name + ' | Pinksky Beauty Shop, Warri & Effurun',
+          title: name + (priceText(item) === FILL ? '' : ' · '+priceText(item)) + ' | Pinksky',
           description: PRODUCT_SEO[slug]?.description || cleanSeo(item.metaDescription) || cleanSeo(item.shortDescription).slice(0,160) || cleanSeo(item.description).slice(0,155) || 'Enquire about ' + name + ' at Pinksky Beauty & Wellness in Warri and Effurun.',
           image: item.image, imageAlt: item.imageAlt,
         }
@@ -337,8 +346,8 @@ export async function onRequest(context: Context): Promise<Response> {
         const related = await client.fetch<{name?: string; slug?: string;brand?:string;category?:string;description?:string;shortDescription?:string}[]>(`*[_type == "product" && published == true && defined(slug.current) && slug.current != $slug][0...30]{name,brand,category,description,shortDescription,"slug":slug.current}`,{slug}).catch(() => [])
         initialContent = '<main><a href="/shop">Beauty shop</a><article><h1>' + escapeHtml(name) + '</h1>' +
           (images[0] ? '<img src="' + escapeHtml(images[0]) + '" alt="' + escapeHtml(item.imageAlt || name) + '" style="max-width:100%;height:auto">' : '') +
-          [item.brand,item.size,item.shortDescription,item.description].filter(v => typeof v === 'string' && v.trim()).map(v => '<p>' + escapeHtml(cleanSeo(v)) + '</p>').join('') +
-          '<p>' + (price !== undefined ? escapeHtml(new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN'}).format(price)) : 'Contact for price') + '</p></article><nav><h2>Explore more products</h2><ul>' +
+          [productPassage(item),item.description,item.ingredients ? 'Ingredients / specifications: '+item.ingredients : 'Ingredients / specifications: '+FILL,item.howToUse].filter(v => typeof v === 'string' && v.trim()).map(v => '<p>' + escapeHtml(cleanSeo(v)) + '</p>').join('') +
+          '<p>' + (price !== undefined ? escapeHtml(new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN'}).format(price)) : FILL) + '</p></article><nav><h2>Explore more products</h2><ul>' +
           related.filter(isPublicRetailProduct).slice(0,8).filter(p => p.slug && /^[a-z0-9][a-z0-9-]*$/i.test(p.slug)).map(p => '<li><a href="/product/' + escapeHtml(p.slug!) + '">' + escapeHtml(p.name || p.slug!) + '</a></li>').join('') + '</ul><a href="/locations">Visit our locations</a></nav></main>'
         structuredData = {'@context':'https://schema.org','@type':'Product',name,description:page.description,url:SITE+pathname,
           ...(images.length ? {image:images} : {}),...(item.brand ? {brand:{'@type':'Brand',name:item.brand}} : {}),...(item.sku ? {sku:item.sku} : {}),
@@ -387,6 +396,9 @@ export async function onRequest(context: Context): Promise<Response> {
   }
 
   if (structuredData) tags.push('<script type="application/ld+json" id="pinksky-server-' + pageType + '-schema">' + JSON.stringify(structuredData).replace(/</g, '\\u003c') + '</script>')
+  if (pathname === '/' || pathname === '/locations') extraSchemas.push(...locationSchemas)
+  if (faqData.length && !faqData.some(q=>q.answer.includes(FILL))) extraSchemas.push({'@context':'https://schema.org','@type':'FAQPage',mainEntity:faqData.map(q=>({'@type':'Question',name:q.question,acceptedAnswer:{'@type':'Answer',text:q.answer}}))})
+  for (const schema of extraSchemas) tags.push('<script type="application/ld+json">'+JSON.stringify(schema).replace(/</g,'\\u003c')+'</script>')
   const navigation = '<nav aria-label="Explore Pinksky"><a href="/">Home</a> · <a href="/services">Services</a> · <a href="/shop">Shop</a> · <a href="/blog">Blog</a> · <a href="/locations">Locations</a> · <a href="/programs">Programs</a> · <a href="/reviews">Reviews</a></nav>'
   if (!initialContent && isDirectory) initialContent = '<main><h1>' + escapeHtml(title) + '</h1><p>' + escapeHtml(description) + '</p></main>'
   if (initialContent) initialContent = navigation + initialContent
