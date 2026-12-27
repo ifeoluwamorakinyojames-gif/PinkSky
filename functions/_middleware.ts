@@ -249,6 +249,20 @@ export async function onRequest(context: Context): Promise<Response> {
         useCdn: false,
       })
 
+      const cluster = await client.fetch<{services:{slug:string;name:string;short?:string}[];articles:{slug:string;title:string;summary?:string}[];products:{slug:string;name:string;brand?:string;category?:string;description?:string;shortDescription?:string}[]}>(`{
+        "services":*[_type=="service" && published==true && defined(slug.current)]{name,short,"slug":slug.current},
+        "articles":*[_type=="article" && published==true && defined(slug.current)]{title,summary,"slug":slug.current},
+        "products":*[_type=="product" && published==true && defined(slug.current)]{name,brand,category,description,shortDescription,"slug":slug.current}
+      }`).catch(()=>({services:[],articles:[],products:[]}))
+      const valid=(v:{slug:string})=>/^[a-z0-9][a-z0-9-]*$/i.test(v.slug)
+      const linked=(prefix:string, rows:{slug:string;name?:string;title?:string}[])=>rows.filter(valid).map(v=>'<li><a href="/'+prefix+'/'+escapeHtml(v.slug)+'">'+escapeHtml(v.name||v.title||v.slug)+'</a></li>').join('')
+      const topicLinks=(name:string)=>{
+        const subject={slug,name}
+        const guides=articlesForService(subject,cluster.articles.filter(valid),3).filter(v=>v.slug!==slug)
+        const services=servicesForArticle({slug,title:name},cluster.services.filter(valid),3).filter(v=>v.slug!==slug)
+        const retail=cluster.products.filter(isPublicRetailProduct).filter(valid).filter(v=>v.slug!==slug).filter(v=>servicesForArticle({slug:v.slug,title:v.name+' '+(v.category||'')},[{slug,name}],1).length).slice(0,4)
+        return '<nav aria-label="Related Pinksky content"><h2>Related services, guides and products</h2><ul>'+linked('service',services)+linked('article',guides)+linked('product',retail)+'<li><a href="/locations">Warri and Effurun branches</a></li><li><a href="/shop">Beauty product catalogue</a></li></ul></nav>'
+      }
       if (kind === 'service') {
         const item = await client.fetch<{
           name?: string
@@ -285,6 +299,7 @@ export async function onRequest(context: Context): Promise<Response> {
             '<p>'+escapeHtml(servicePassage(item))+'</p><p>'+escapeHtml(item.description || '')+'</p><ul>'+(item.items || []).map(v=>'<li>'+escapeHtml(v)+'</li>').join('')+'</ul>'+
             '<h2>Starting price</h2><p>'+priceAnswer+'</p>'+faqHtml(faqData)+'<a href="/locations">Choose a branch</a><p><a href="/blog">Read our beauty guides</a></p></main>'
           structuredData = {'@context':'https://schema.org','@type':'Service',name,description:page.description,url:SITE+pathname,areaServed:['Warri','Effurun'],provider:{'@type':'BeautySalon',name:SITE_NAME,url:SITE}}
+          initialContent += topicLinks(name)
           pageType = 'service'
         }
       } else if (kind === 'article') {
@@ -319,6 +334,7 @@ export async function onRequest(context: Context): Promise<Response> {
           '<p>By ' + escapeHtml(item.authorName || FILL) + '</p><p>Published: '+escapeHtml(item.publishedAt || FILL)+' · Updated: '+escapeHtml(item.updatedAt || FILL)+'</p>' +
           (item.summary ? '<p>' + escapeHtml(item.summary) + '</p>' : '') + body +
           faqHtml(faqData) + '</article><nav><h2>More beauty guides</h2><ul>' + articleLinks(related) + '</ul><a href="/services">Explore our services</a></nav></main>'
+        initialContent += topicLinks(item.title || slug)
         structuredData = {'@context':'https://schema.org','@type':'BlogPosting',headline:item.title,description:page.description,url:SITE+pathname,mainEntityOfPage:SITE+pathname,image:item.image,datePublished:item.publishedAt,dateModified:item.updatedAt,author:item.authorName ? {'@type':/team|editorial|pinksky/i.test(item.authorName) ? 'Organization' : 'Person',name:item.authorName} : {'@type':'Organization',name:SITE_NAME},publisher:{'@type':'Organization',name:SITE_NAME,url:SITE}}
       } else if (kind === 'product') {
         const item = await client.fetch<{
@@ -349,6 +365,7 @@ export async function onRequest(context: Context): Promise<Response> {
           [productPassage(item),item.description,item.ingredients ? 'Ingredients / specifications: '+item.ingredients : 'Ingredients / specifications: '+FILL,item.howToUse].filter(v => typeof v === 'string' && v.trim()).map(v => '<p>' + escapeHtml(cleanSeo(v)) + '</p>').join('') +
           '<p>' + (price !== undefined ? escapeHtml(new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN'}).format(price)) : FILL) + '</p></article><nav><h2>Explore more products</h2><ul>' +
           related.filter(isPublicRetailProduct).slice(0,8).filter(p => p.slug && /^[a-z0-9][a-z0-9-]*$/i.test(p.slug)).map(p => '<li><a href="/product/' + escapeHtml(p.slug!) + '">' + escapeHtml(p.name || p.slug!) + '</a></li>').join('') + '</ul><a href="/locations">Visit our locations</a></nav></main>'
+        initialContent += topicLinks(name+' '+(item.category || ''))
         structuredData = {'@context':'https://schema.org','@type':'Product',name,description:page.description,url:SITE+pathname,
           ...(images.length ? {image:images} : {}),...(item.brand ? {brand:{'@type':'Brand',name:item.brand}} : {}),...(item.sku ? {sku:item.sku} : {}),
           ...(price !== undefined ? {offers:{'@type':'Offer',price,priceCurrency:'NGN',url:SITE+pathname,...(typeof item.stockQuantity === 'number' ? {availability:item.stockQuantity > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'} : {})}} : {})}
