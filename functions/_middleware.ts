@@ -358,9 +358,28 @@ export async function onRequest(context: Context): Promise<Response> {
       }
     } catch (error) {
       console.error('Pinksky page metadata lookup failed', error)
-      if (match?.[1] === 'article' || match?.[1] === 'product') return new Response('Content temporarily unavailable', {status:503, headers:{'retry-after':'300'}})
+      if (match) return new Response('Content temporarily unavailable', {status:503, headers:{'retry-after':'300'}})
       return response
     }
+  }
+
+  // Topic clusters use only published, eligible records. Never invent a product or URL.
+  if (match && initialContent && page) {
+    try {
+      const client = createClient({projectId:context.env.SANITY_STUDIO_PROJECT_ID,dataset:context.env.SANITY_STUDIO_DATASET || 'production',apiVersion:'2025-02-19',useCdn:false})
+      const data = await client.fetch<any>(`{
+        "services": *[_type=="service" && published==true && defined(slug.current)]{name,"slug":slug.current,short},
+        "articles": *[_type=="article" && published==true && defined(slug.current)]{title,"slug":slug.current,summary},
+        "products": *[_type=="product" && published==true && defined(slug.current)]{name,brand,category,description,shortDescription,"slug":slug.current}
+      }`)
+      const topicPatterns = [/teeth|tooth|dental|oral care|toothgel/i,/facial|skincare|skin care|cleanser|serum|acne|moisturi[sz]/i,/hair|wig|braid|scalp|barbing/i,/massage|spa|body oil/i,/nail|pedicure|manicure/i,/brow|lash|microblad/i]
+      const subject = pathname+' '+page.title+' '+page.description
+      const topics = topicPatterns.filter(p=>p.test(subject))
+      const links = (rows:any[],prefix:string,limit:number) => rows.filter(r=>typeof r.slug==='string' && /^[a-z0-9][a-z0-9-]*$/i.test(r.slug) && pathname!==prefix+r.slug && topics.some(p=>p.test([r.name,r.title,r.slug,r.category,r.short,r.summary].filter(Boolean).join(' ')))).slice(0,limit).map(r=>'<li><a href="'+prefix+escapeHtml(r.slug)+'">'+escapeHtml(r.name || r.title || r.slug)+'</a></li>').join('')
+      const groups = [['Related treatments',links(data.services || [],'/service/',3)],['Related beauty guides',links(data.articles || [],'/article/',3)],['Related retail products',links((data.products || []).filter(isPublicRetailProduct),'/product/',4)]]
+      const cluster = '<nav aria-label="Related beauty resources">'+groups.filter(g=>g[1]).map(g=>'<h2>'+g[0]+'</h2><ul>'+g[1]+'</ul>').join('')+'<p><a href="/locations">Warri and Effurun branches</a> · <a href="/shop">Beauty catalogue</a> · <a href="/blog">Beauty guides</a></p></nav>'
+      initialContent = initialContent.replace(/<\/main>$/,()=>cluster+'</main>')
+    } catch(error) { console.error('Related content unavailable',error) }
   }
 
   // Leave unknown/unpublished records to existing React handling.
