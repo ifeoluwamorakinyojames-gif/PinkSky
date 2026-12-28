@@ -1,3 +1,4 @@
+import OrderDesk from './admin/OrderDesk'
 import {FormEvent, useEffect, useMemo, useState} from 'react'
 import {
   ArrowLeft, Boxes, CalendarDays, FileText, Gift, Image as ImageIcon, LayoutDashboard,
@@ -13,7 +14,7 @@ import {defaultBookingBranches,getBookingBranchId,validateWhatsappNumber} from '
 
 type Section =
   | 'dashboard' | 'settings' | 'services' | 'products' | 'banners' | 'blog'
-  | 'bookings' | 'locations' | 'programs' | 'reviews' | 'team'
+  | 'orders' | 'bookings' | 'locations' | 'programs' | 'reviews' | 'team'
 
 const sectionMeta: Record<Section, {label: string; icon: any; resource?: string}> = {
   dashboard: {label: 'Dashboard', icon: LayoutDashboard},
@@ -22,6 +23,7 @@ const sectionMeta: Record<Section, {label: string; icon: any; resource?: string}
   products: {label: 'Products', icon: Package, resource: 'products'},
   banners: {label: 'Rollover Banners', icon: ImageIcon, resource: 'banners'},
   blog: {label: 'Blog', icon: FileText, resource: 'articles'},
+  orders: {label: 'Customer Orders', icon: Package},
   bookings: {label: 'Appointments & Bookings', icon: CalendarDays, resource: 'bookings'},
   locations: {label: 'Locations', icon: MapPin, resource: 'locations'},
   programs: {label: 'Memberships, Packages & Gift Cards', icon: Gift, resource: 'programs'},
@@ -407,7 +409,7 @@ export default function AdminDashboard({onExit}: {onExit: () => void}) {
   const user=session?.authenticated?session.user:null
 
   async function loadCurrent() {
-    if(!user||section==='dashboard'||section==='bookings'){setItems([]);return}
+    if(!user||section==='dashboard'||section==='bookings'||section==='orders'){setItems([]);return}
     if(section==='team'&&!canManageTeam(user.role)){setSection('dashboard');return}
     const resource=sectionMeta[section].resource;if(!resource)return
     setLoading(true);setLoadError('')
@@ -431,7 +433,7 @@ export default function AdminDashboard({onExit}: {onExit: () => void}) {
   }
   useEffect(()=>{setSelected(null);void loadCurrent()},[section,user?.id,user?.role])
 
-  const visibleSections=useMemo(()=> (Object.keys(sectionMeta) as Section[]).filter(k=>k!=='team'||(user&&canManageTeam(user.role))),[user])
+  const visibleSections=useMemo(()=> (Object.keys(sectionMeta) as Section[]).filter(k=>(k!=='team'||(user&&canManageTeam(user.role)))&&(k!=='orders'||(user&&['owner','manager'].includes(user.role)))),[user])
 
   async function submitLogin(e:FormEvent){
     e.preventDefault();setLoggingIn(true);setLoginError('')
@@ -476,7 +478,7 @@ export default function AdminDashboard({onExit}: {onExit: () => void}) {
       {section==='dashboard'?<section className='admin-dashboard-home'>
         <div className='admin-welcome-card'><div><span className='admin-kicker'>Welcome back</span><h2>{user.name||user.email}</h2><p>Manage the website from this dashboard. Sanity remains behind the scenes.</p></div><ShieldCheck size={48}/></div>
         <div className='admin-quick-grid'>{visibleSections.filter(x=>x!=='dashboard'&&x!=='team').map(key=>{const item=sectionMeta[key],I=item.icon;return <button key={key} onClick={()=>setSection(key)}><I/><strong>{item.label}</strong><span>Open section</span></button>})}</div>
-      </section>:section==='bookings'?<BookingDesk user={user}/>:<section className='admin-resource-page'>
+      </section>:section==='orders'?<OrderDesk/>:section==='bookings'?<BookingDesk user={user}/>:<section className='admin-resource-page'>
         <div className='admin-resource-toolbar'><div><span className='admin-kicker'>Manage</span><h2>{meta.label}</h2></div>
           {canWrite(user.role)&&section!=='settings'&&<button className='admin-primary' onClick={()=>setSelected({_new:true,published:true,active:true})}>+ Add new</button>}
         </div>
