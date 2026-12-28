@@ -1,3 +1,4 @@
+import {SPA_SLUG,spaHeading,spaIntro,spaLocations,spaFaq} from './spaLocalSeo'
 import {isPublicRetailProduct} from './catalogueSafety'
 import {lazy, Suspense, useEffect, useMemo, useState} from 'react'
 const ArticleBody = lazy(() => import('./ArticleBody'))
@@ -479,7 +480,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
       : undefined
 
   useEffect(() => {
-  if ((route.type === 'article' && document.getElementById('pinksky-server-article-schema')) || (route.type === 'product' && document.getElementById('pinksky-server-product-schema'))) return
+  if ((route.type === 'article' && document.getElementById('pinksky-server-article-schema')) || (route.type === 'product' && document.getElementById('pinksky-server-product-schema')) || (route.type === 'service' && route.slug===SPA_SLUG && document.getElementById('pinksky-server-service-schema'))) return
   const siteName = 'Pinksky Beauty & Wellness'
   const siteUrl = 'https://pinkskybeauty.com'
 
@@ -865,7 +866,8 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
               </div>
               <div className='pinksky-service-hero-copy'>
                 {eyebrow&&<span className='eyebrow'>{eyebrow}</span>}
-                <h1>{service.seoHeading || service.name}</h1>
+                <h1>{service.slug===SPA_SLUG?spaHeading:service.seoHeading || service.name}</h1>
+                {service.slug===SPA_SLUG&&<p className='pinksky-service-intro'>{spaIntro}</p>}
                 {service.short&&<p className='pinksky-service-intro'>{service.short}</p>}
                 {service.description&&<p className='pinksky-service-description'>{service.description}</p>}
                 {(price||duration)&&<div className='pinksky-service-facts'>
@@ -906,6 +908,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
             </div>
           </section>}
 
+          {service.slug===SPA_SLUG&&<section className='pinksky-service-block'><h2>Visit our spa locations</h2>{spaLocations.map(v=><article key={v.city}><h3>{v.city}</h3><p>{v.address}</p><button type='button' className='secondary' onClick={()=>openBooking(service.name,v.city)}>Book this branch</button></article>)}<h2>Frequently asked questions</h2>{spaFaq.map(v=><article key={v.question}><h3>{v.question}</h3><p>{v.question.startsWith('How much')&&price?price+' — confirm treatment inclusions with your selected branch.':v.answer}</p></article>)}<p><a href='/reviews'>Customer reviews</a> · <a href='/programs'>Spa and beauty packages</a> · <a href='/service/facials-skincare'>Facials and skincare</a></p></section>}
           {service.seoFaqText&&<div className='pinksky-service-block pinksky-service-questions'>
             <SeoFaqSection value={service.seoFaqText}/>
           </div>}
