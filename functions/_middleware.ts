@@ -1,3 +1,4 @@
+import {SPA_SLUG,spaTitle,spaHeading,spaDescription,spaIntro,spaLocations,spaFaq} from '../src/spaLocalSeo'
 import {isPublicRetailProduct} from '../src/catalogueSafety'
 import {createClient} from '@sanity/client'
 
@@ -252,10 +253,10 @@ export async function onRequest(context: Context): Promise<Response> {
           description?: string
           image?: string
           imageAlt?: string
-          items?: string[]
+          items?: string[]; price?:string; duration?:string
         } | null>(
           `*[_type == "service" && published == true && slug.current == $slug][0]{
-            name, seoTitle, metaDescription, short, description, items,
+            name, seoTitle, metaDescription, short, description, items, price, duration,
             "image": heroImage.asset->url, "imageAlt": heroImage.alt
           }`,
           {slug},
@@ -270,13 +271,26 @@ export async function onRequest(context: Context): Promise<Response> {
             imageAlt: item.imageAlt,
           }
           const name = item.name || 'Beauty service'
-          const priceAnswer = 'TODO — owner to confirm starting price and what it includes.'
+          const priceAnswer = item.price?.trim() || 'TODO — owner to confirm starting price and what it includes.'
           const question = 'How much is ' + name + ' in Warri?'
           initialContent = '<main><h1>'+escapeHtml(name)+' in Warri &amp; Effurun</h1>'+
             (item.image?.startsWith('https://cdn.sanity.io/')?'<img src="'+escapeHtml(item.image)+'" alt="'+escapeHtml(item.imageAlt || name)+'" style="max-width:100%;height:auto">':'')+
             '<p>'+escapeHtml(item.short || '')+'</p><p>'+escapeHtml(item.description || '')+'</p><ul>'+(item.items || []).map(v=>'<li>'+escapeHtml(v)+'</li>').join('')+'</ul>'+
-            '<h2>Starting price</h2><p>'+priceAnswer+'</p><h2>Frequently asked questions</h2><h3>'+escapeHtml(question)+'</h3><p>'+priceAnswer+'</p><a href="/locations">Choose a branch</a><p><a href="/blog">Read our beauty guides</a></p></main>'
+            '<h2>Starting price</h2><p>'+escapeHtml(priceAnswer)+'</p><h2>Frequently asked questions</h2><h3>'+escapeHtml(question)+'</h3><p>'+escapeHtml(priceAnswer)+'</p><a href="/locations">Choose a branch</a><p><a href="/blog">Read our beauty guides</a></p></main>'
           structuredData = {'@context':'https://schema.org','@type':'Service',name,description:page.description,url:SITE+pathname,areaServed:['Warri','Effurun'],provider:{'@type':'BeautySalon',name:SITE_NAME,url:SITE}}
+          if(slug===SPA_SLUG){
+            page.title=spaTitle;page.description=spaDescription
+            const faqs=spaFaq.map(v=>v.question.startsWith('How much')&&item.price?.trim()?{...v,answer:item.price.trim()+' — confirm treatment inclusions with your selected branch.'}:v)
+            initialContent='<main><a href="/services">All services</a><h1>'+escapeHtml(spaHeading)+'</h1><p>'+escapeHtml(spaIntro)+'</p>'+
+              (item.image?.startsWith('https://cdn.sanity.io/')?'<img src="'+escapeHtml(item.image)+'" alt="'+escapeHtml(item.imageAlt||'Pinksky spa and massage')+'" style="max-width:100%;height:auto">':'')+
+              '<h2>Spa and massage treatments</h2><p>'+escapeHtml(item.description||item.short||'')+'</p><ul>'+(item.items||[]).map(v=>'<li>'+escapeHtml(v)+'</li>').join('')+'</ul>'+
+              '<h2>Prices and session duration</h2><p>'+escapeHtml(item.price?.trim()||'[FILL IN] — confirmed spa price list needed.')+'</p><p>'+escapeHtml(item.duration?.trim()||'Confirm session duration before booking.')+'</p>'+
+              '<h2>Visit our spa locations</h2>'+spaLocations.map(v=>'<h3>'+escapeHtml(v.city)+'</h3><p>'+escapeHtml(v.address)+'</p>').join('')+
+              '<p><a href="/locations">Choose a branch and book your appointment</a></p><h2>Frequently asked questions</h2>'+faqs.map(v=>'<h3>'+escapeHtml(v.question)+'</h3><p>'+escapeHtml(v.answer)+'</p>').join('')+
+              '<p><a href="/reviews">Customer reviews</a> · <a href="/programs">Spa and beauty packages</a> · <a href="/service/facials-skincare">Facials and skincare</a></p></main>'
+            const provider=spaLocations.map(v=>({'@type':'DaySpa','@id':SITE+'/#spa-'+v.city.toLowerCase(),name:SITE_NAME+' — '+v.city,url:SITE+'/locations',address:{'@type':'PostalAddress',streetAddress:v.address,addressLocality:v.city,addressRegion:'Delta State',addressCountry:'NG'}}))
+            structuredData={'@context':'https://schema.org','@type':'Service',name:'Spa and massage in Warri and Effurun',description:spaDescription,url:SITE+pathname,provider,areaServed:['Warri','Effurun'],image:item.image}
+          }
           pageType = 'service'
         }
       } else if (kind === 'article') {
@@ -346,7 +360,7 @@ export async function onRequest(context: Context): Promise<Response> {
       }
     } catch (error) {
       console.error('Pinksky page metadata lookup failed', error)
-      if (match?.[1] === 'article' || match?.[1] === 'product') return new Response('Content temporarily unavailable', {status:503, headers:{'retry-after':'300'}})
+      if (match) return new Response('Content temporarily unavailable', {status:503, headers:{'retry-after':'300'}})
       return response
     }
   }
