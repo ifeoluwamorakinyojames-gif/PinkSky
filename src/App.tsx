@@ -1,3 +1,5 @@
+import ShopCheckout, {type Cart} from './ShopCheckout'
+import {checkoutPrice} from './checkoutShared'
 import {isPublicRetailProduct} from './catalogueSafety'
 import {lazy, Suspense, useEffect, useMemo, useState} from 'react'
 const ArticleBody = lazy(() => import('./ArticleBody'))
@@ -322,6 +324,11 @@ export default function App() {
   const [banners, setBanners] = useState<Banner[]>([])
   const [articles, setArticles] = useState<Article[]>([])
   const [products, setProducts] = useState<Product[]>([])
+  const [cart,setCart]=useState<Cart>(()=>{try{const v=JSON.parse(localStorage.getItem('pinksky-cart')||'{}');return Object.fromEntries(Object.entries(v).filter(([id,q])=>id.length<=128&&typeof q==='number'&&Number.isInteger(q)&&q>0&&q<=20)) as Cart}catch{return {}}})
+  const [checkoutOpen,setCheckoutOpen]=useState(false)
+  useEffect(()=>{try{localStorage.setItem('pinksky-cart',JSON.stringify(cart))}catch{}},[cart])
+  const addToCart=(p:Product)=>{if(!checkoutPrice(p)||!p.stockQuantity||p.stockQuantity<1)return;setCart(old=>({...old,[p._id]:Math.min(20,p.stockQuantity!, (old[p._id]||0)+1)}));setCheckoutOpen(true)}
+
   const [locations, setLocations] = useState<Location[]>([])
   const [programs, setPrograms] = useState<Program[]>([])
   const [reviews, setReviews] = useState<Review[]>([])
@@ -774,6 +781,8 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
     </>
   )
 
+  const checkoutPanel=checkoutOpen&&<ShopCheckout products={products} cart={cart} setCart={setCart} close={()=>setCheckoutOpen(false)}/>
+  const cartButton=<button type='button' className='secondary ps-cart-trigger' onClick={()=>setCheckoutOpen(true)}>Shopping bag ({Object.values(cart).reduce((a,b)=>a+b,0)})</button>
   const footer = (
     <footer>
       <img
@@ -836,6 +845,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
         </main>
 
         {footer}
+        {checkoutPanel}
       </div>
     )
   }
@@ -946,6 +956,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
           </section>
         </main>
         {footer}
+        {checkoutPanel}
         {bookingModal}
       </div>
     )
@@ -972,6 +983,8 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
               <span className='eyebrow'>{product.brand || product.category || 'Pinksky Beauty Shop'}</span>
               <h1>{product.name}</h1>
               <h2><PinkskyProductPrice product={product} /></h2>
+              {cartButton}
+              {inStock&&checkoutPrice(product)!==null&&<button type='button' className='primary' onClick={()=>addToCart(product)}>Add to shopping bag</button>}
               {product.shortDescription && <p className='pinksky-product-intro'>{product.shortDescription}</p>}
               <p className='pinksky-product-stock'>{inStock ? `In stock: ${product.stockQuantity}` : 'Contact us to confirm availability'}</p>
               {(product.size || product.sku || product.category) && <dl className='pinksky-product-facts'>
@@ -1006,6 +1019,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
           </section>}
         </main>
         {footer}
+        {checkoutPanel}
         {bookingModal}
       </div>
     )
@@ -1088,6 +1102,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
         </main>
 
         {footer}
+        {checkoutPanel}
         {bookingModal}
       </div>
     )
@@ -1141,6 +1156,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
         </main>
 
         {footer}
+        {checkoutPanel}
         {bookingModal}
       </div>
     )
@@ -1157,6 +1173,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
           </span>
 
           <h1>Take the glow home.</h1>
+          {cartButton}
 
           {products.length ? (
             <div className='grid'>
@@ -1180,6 +1197,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
                     <h3>{item.name}</h3>
 
                     <p><PinkskyProductPrice product={item} /></p>
+                    {!!item.stockQuantity&&item.stockQuantity>0&&checkoutPrice(item)!==null&&<button type='button' className='secondary' onClick={e=>{e.stopPropagation();addToCart(item)}}>Add to bag</button>}
                   </div>
                 </article>
               ))}
@@ -1193,6 +1211,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
         </main>
 
         {footer}
+        {checkoutPanel}
         {bookingModal}
       </div>
     )
@@ -1240,6 +1259,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
         </main>
 
         {footer}
+        {checkoutPanel}
         {bookingModal}
       </div>
     )
@@ -1298,6 +1318,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
         </main>
 
         {footer}
+        {checkoutPanel}
         {bookingModal}
       </div>
     )
@@ -1314,6 +1335,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
           onBook={() => openBooking()}
         /></Suspense>
         {footer}
+        {checkoutPanel}
         {bookingModal}
       </div>
     )
@@ -1373,6 +1395,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
         </main>
 
         {footer}
+        {checkoutPanel}
         {bookingModal}
       </div>
     )
@@ -1394,6 +1417,7 @@ const whatsapp = 'https://wa.me/' + whatsappNumber
         onBook={openBooking}
       /></Suspense>
       {footer}
+        {checkoutPanel}
       {bookingModal}
     </div>
   )
