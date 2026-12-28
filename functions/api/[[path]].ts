@@ -1,3 +1,4 @@
+import {pickupStations,checkoutPrice} from '../../src/checkoutShared'
 import {isPublicRetailProduct} from '../../src/catalogueSafety'
 import {createClient} from '@sanity/client'
 
@@ -395,6 +396,41 @@ const reviews = getResult<any[]>(7, [])
       return json({received:true,moderation:'pending',id:doc._id},201,{'cache-control':'no-store'})
     }
 
+    if (path === '/api/orders' && method === 'POST') {
+      const headers={'cache-control':'no-store'}
+      if(request.headers.get('origin')!==url.origin) return json({error:'Invalid origin'},403,headers)
+      const raw=await request.text()
+      if(raw.length>16000)return json({error:'Order too large'},413,headers)
+      let body:any
+      try{body=JSON.parse(raw)}catch{return json({error:'Invalid order'},400,headers)}
+      if(!body||clean(body.website))return json({error:'Invalid order'},400,headers)
+      const name=clean(body.name,120),phone=clean(body.phone,25),email=clean(body.email,180)
+      const mode=clean(body.mode,20),station=pickupStations.find(p=>p.id===body.station)
+      const address=clean(body.address,300),city=clean(body.city,100),state=clean(body.state,100),landmark=clean(body.landmark,200),notes=clean(body.notes,500)
+      const requestId=clean(body.requestId,64)
+      if(!/^[a-f0-9-]{36}$/i.test(requestId)||name.length<2||!/^\+?[0-9 ()-]{10,25}$/.test(phone)||phone.replace(/\D/g,'').length<10|| (email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))return json({error:'Enter valid contact details'},400,headers)
+      if(mode!=='pickup'&&mode!=='delivery'||mode==='pickup'&&!station||mode==='delivery'&&(!address||!city||!state))return json({error:'Choose a pickup station or complete the delivery address'},400,headers)
+      const items=body.items
+      if(!Array.isArray(items)||items.length<1||items.length>30||items.some((v:any)=>!v||typeof v.id!=='string'||v.id.length>128||!Number.isInteger(v.quantity)||v.quantity<1||v.quantity>20)||new Set(items.map((v:any)=>v.id)).size!==items.length)return json({error:'Invalid cart quantities'},400,headers)
+      const rows=await sanity(env,false).fetch<any[]>(`*[_type=="product" && published==true && !(_id in path("drafts.**")) && _id in $ids]{_id,name,"slug":slug.current,category,brand,description,shortDescription,regularPrice,salePrice,stockQuantity}`,{ids:items.map((v:any)=>v.id)})
+      const lines=[]
+      let subtotal=0
+      for(const item of items){
+        const p=rows.find(v=>v._id===item.id)
+        const price=p&&checkoutPrice(p)
+        if(!p||!isPublicRetailProduct(p)||!price||!Number.isFinite(p.stockQuantity)||p.stockQuantity<item.quantity)return json({error:'A product price or availability has changed. Please refresh your cart.'},409,headers)
+        lines.push({id:p._id,name:p.name,quantity:item.quantity,unitPrice:price})
+        subtotal+=price*item.quantity
+      }
+      if(!Number.isSafeInteger(subtotal))return json({error:'Invalid order total'},400,headers)
+      const ref='PSO-'+randomHex(8).toUpperCase()
+      const payload={name,phone,email,mode,station:mode==='pickup'?station?.id:null,delivery:mode==='delivery'?{address,city,state,landmark}:null,notes,items:lines,subtotal,deliveryFee:mode==='pickup'?0:null,paymentStatus:'unpaid'}
+      await env.DB.prepare('CREATE TABLE IF NOT EXISTS shop_orders (reference TEXT PRIMARY KEY, request_id TEXT UNIQUE NOT NULL, payload TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL)').run()
+      const result=await env.DB.prepare('INSERT OR IGNORE INTO shop_orders(reference,request_id,payload,status,created_at) VALUES(?,?,?,?,?)').bind(ref,requestId,JSON.stringify(payload),'requested',new Date().toISOString()).run()
+      if(!result.meta?.changes)return json({error:'This order request was already submitted. Contact Pinksky before placing another order.'},409,headers)
+      return json({reference:ref,subtotal,deliveryFee:payload.deliveryFee,status:'requested',paymentStatus:'unpaid'},201,headers)
+    }
+
     if (path === '/api/bookings' && method === 'POST') {
       // Online appointment requests are stored privately in D1, never in a public CMS dataset.
       if (Number(request.headers.get('content-length') || '0') > 16000) {
@@ -486,6 +522,21 @@ const reviews = getResult<any[]>(7, [])
 
     const user: any = await currentUser(request, env)
     if (!user) return json({error:'Please sign in to Pink Sky Admin.'}, 401)
+
+    if(path==='/api/admin/orders' && method==='GET'){
+      if(!['owner','manager'].includes(user.role))return json({error:'Not authorised'},403)
+      await env.DB.prepare('CREATE TABLE IF NOT EXISTS shop_orders (reference TEXT PRIMARY KEY, request_id TEXT UNIQUE NOT NULL, payload TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL)').run()
+      const rows=await env.DB.prepare('SELECT reference,payload,status,created_at FROM shop_orders ORDER BY created_at DESC LIMIT 200').all()
+      return json((rows.results||[]).map((r:any)=>({reference:r.reference,status:r.status,createdAt:r.created_at,...JSON.parse(r.payload)})),200,{'cache-control':'no-store'})
+    }
+    if(path.startsWith('/api/admin/orders/') && method==='PUT'){
+      if(!['owner','manager'].includes(user.role))return json({error:'Not authorised'},403)
+      const body=await parseJson(request)
+      const status=clean(body.status,30)
+      if(!['requested','confirmed','ready','dispatched','completed','cancelled'].includes(status))return json({error:'Invalid status'},400)
+      const result=await env.DB.prepare('UPDATE shop_orders SET status=? WHERE reference=?').bind(status,path.slice('/api/admin/orders/'.length)).run()
+      return result.meta?.changes?json({status}):json({error:'Order not found'},404)
+    }
 
     if (path === '/api/admin/bookings' && method === 'GET') {
       // This route is behind the staff session check above.
